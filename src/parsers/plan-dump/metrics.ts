@@ -2,6 +2,7 @@
  * Decompresses and formats `MetricColumn` values from DataFusion Distributed plan dumps,
  * matching DataFusion's `MetricValue::Display` and `datafusion-distributed`'s
  * `plan_dump_display.rs` (including DDSketch logarithmic bucket decompression).
+ * Upstream reference: datafusion-contrib/datafusion-distributed@2525d9ab35939f2d7e4bb330cb913f8c0ddc9133
  */
 
 import { Metric, MetricColumn } from './generated/metrics_pb';

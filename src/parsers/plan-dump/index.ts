@@ -29,6 +29,7 @@ export interface DecodedStageDump {
 }
 
 let cachedDctx: number | null = null;
+let initializedWasmPath: string | undefined;
 let initPromise: Promise<number> | null = null;
 
 /**
@@ -39,12 +40,25 @@ let initPromise: Promise<number> | null = null;
  * call this automatically.
  */
 export async function initPlanDumpDecoder(wasmPath?: string): Promise<void> {
-  if (cachedDctx !== null) return;
+  if (cachedDctx !== null) {
+    if (wasmPath !== undefined && wasmPath !== initializedWasmPath) {
+      throw new Error(
+        `Plan dump decoder is already initialized with ${initializedWasmPath ?? 'the default WASM path'}; cannot reinitialize with "${wasmPath}".`
+      );
+    }
+    return;
+  }
   if (!initPromise) {
-    initPromise = initZstd(wasmPath).then(() => {
-      cachedDctx = createDCtx();
-      return cachedDctx;
-    });
+    initPromise = initZstd(wasmPath)
+      .then(() => {
+        cachedDctx = createDCtx();
+        initializedWasmPath = wasmPath;
+        return cachedDctx;
+      })
+      .catch((error) => {
+        initPromise = null;
+        throw error;
+      });
   }
   await initPromise;
 }
@@ -176,7 +190,7 @@ function formatDistributedStage(stage: DecodedStageDump, depth: number, isHead: 
   }
 
   const bodyLines: string[] = [];
-  formatPlanLines(stage.plan, 0, true, bodyLines);
+  formatPlanLines(stage.plan, 0, !isHead, bodyLines);
   for (const line of bodyLines) {
     out.push(`${prefix}│ ${line}`);
   }

@@ -58,7 +58,7 @@ export interface VariantDescriptor {
   kind: 'physical' | 'logical' | 'unknown';
   spans: readonly SourceSpan[];
   normalizedText: string;
-  sourceMap: readonly { normalized: SourceSpan; original: readonly SourceSpan[] }[];
+  sourceMap: readonly { normalized: SourceSpan; original: readonly SourceSpan[]; opaque?: boolean }[];
 }
 export interface SectionDescriptor {
   id: string;

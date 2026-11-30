@@ -72,7 +72,10 @@ export function indexPlan(input: CapturedInput, selection: SelectedPlan, variant
     const ordinary = fieldTokens(line.text, line.start);
     const metrics = metricTokens(line.text, line.start);
     for (const token of [...ordinary, ...metrics]) {
-      const field = variantFields[fieldCursor++]!;
+      const field = variantFields[fieldCursor++];
+      if (!field || field.name !== token.name) {
+        throw new Error(`Captured field mismatch for token "${token.name}"`);
+      }
       field.sourceId = source?.id ?? null;
       field.stageId = stageId;
       if (metrics.includes(token)) tokens.push({ token, source, stageId, field });

@@ -29,9 +29,10 @@ import {
   humanReadableSize,
   undumpMetrics,
 } from '../metrics';
-import { PlanDocumentParser } from '../../plan-document.parser';
+import { PlanDocumentParser, planSections } from '../../plan-document.parser';
 import { convertPlanToExcalidraw } from '../../../index';
 import { analyzePlan, convertPlanView, inspectPlan } from '../../../services/plan-view.service';
+import { originalSpans } from '../../../inspection/capture';
 import { PlanViewError } from '../../../inspection/errors';
 
 /**
@@ -244,5 +245,27 @@ describe('plan-dump end-to-end loading in plan-viz', () => {
     );
     expect(() => convertPlanToExcalidraw('KLUv/AAAA')).toThrow();
     await expect(inspectPlan('KLUv/AAAA')).rejects.toBeInstanceOf(PlanViewError);
+    await expect(initPlanDumpDecoder('/nonexistent/zstd.wasm')).rejects.toThrow('already initialized');
+  });
+
+  it('supports plan dumps wrapped in frontmatter or markdown sections and preserves opaque spans', async () => {
+    const wrapped = `---\nquery: q1\n---\n## Run 1\n${SINGLE_NODE_DUMP}\n`;
+    expect(planSections(wrapped).some((section) => isPlanDump(section.text))).toBe(true);
+    const doc = new PlanDocumentParser().parse(wrapped);
+    expect(doc.kind).toBe('single');
+
+    const inspected = await inspectPlan(wrapped);
+    expect(inspected.status).toBe('ready');
+
+    // Even when a decoded line has the exact same length as the dump, opaque spans map to the full dump.
+    const sameLengthVariant = {
+      id: 'v1',
+      label: 'Plan dump',
+      kind: 'physical' as const,
+      spans: [{ start: 0, end: 10 }],
+      normalizedText: '0123456789',
+      sourceMap: [{ normalized: { start: 0, end: 10 }, original: [{ start: 0, end: 10 }], opaque: true }],
+    };
+    expect(originalSpans(sameLengthVariant, { start: 2, end: 5 })).toEqual([{ start: 0, end: 10 }]);
   });
 });

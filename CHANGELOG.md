@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Support loading `datafusion-distributed` plan dumps (base64 + zstd with `plan_dump.zdict` + protobuf `StageDump` with DDSketch-compressed metrics) across the CLI, `convertPlanToExcalidraw`, `PlanDocumentParser`, and optional plan-view APIs (`inspectPlan`, `analyzePlan`, `convertPlanView`).
+- Export `isPlanDump`, `initPlanDumpDecoder`, `decodePlanDump`, `decodePlanDumpSync`, `decodePlanDumpToText`, `decodePlanDumpToTextSync`, and `formatPlanDumpAsAscii` from `plan-viz`.
+- Accept elided `file_groups={N groups}` metadata (without file lists) in partition analysis so source partition counts are preserved for plan dumps.
+
 ## [0.1.30] - 2026-11-12
 
 ### Added

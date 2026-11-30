@@ -4,6 +4,7 @@ import { Command } from 'commander';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ConverterService } from './services/converter.service';
+import { planSections } from './parsers/plan-document.parser';
 import { initPlanDumpDecoder, isPlanDump } from './parsers/plan-dump';
 import { hasViewOptions, runPlanViewCli, ViewCliOptions } from './plan-view-cli';
 import { getPlanViewCapabilities } from './analysis/metrics/catalog';
@@ -104,7 +105,7 @@ program
       }
 
       // Convert
-      if (isPlanDump(planText)) {
+      if (planSections(planText).some((section) => isPlanDump(section.text))) {
         // The plan dumps are zstd compressed, and the zstd decompressor is a WASM library that
         // needs to be loaded asynchronously once at the beginning of the program.
         await initPlanDumpDecoder();

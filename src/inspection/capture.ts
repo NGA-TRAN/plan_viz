@@ -51,7 +51,7 @@ export function originalSpans(variant: VariantDescriptor, span: SourceSpan): Sou
     const end = Math.min(span.end, m.normalized.end);
     if (end <= start) return [];
     const original = m.original[0];
-    if (original.end - original.start !== m.normalized.end - m.normalized.start) {
+    if (m.opaque) {
       return [{ start: original.start, end: original.end }];
     }
     return [{ start: original.start + start - m.normalized.start, end: original.start + end - m.normalized.start }];
@@ -146,6 +146,7 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
           sourceMap: decodedLines.map((line) => ({
             normalized: { start: line.start, end: line.end },
             original: [dumpSpan],
+            opaque: true,
           })),
         });
       } else {
