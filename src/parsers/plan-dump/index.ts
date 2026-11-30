@@ -40,26 +40,27 @@ let initPromise: Promise<number> | null = null;
  * call this automatically.
  */
 export async function initPlanDumpDecoder(wasmPath?: string): Promise<void> {
-  if (cachedDctx !== null) {
+  if (cachedDctx !== null || initPromise !== null) {
     if (wasmPath !== undefined && wasmPath !== initializedWasmPath) {
       throw new Error(
         `Plan dump decoder is already initialized with ${initializedWasmPath ?? 'the default WASM path'}; cannot reinitialize with "${wasmPath}".`
       );
     }
+    if (cachedDctx !== null) return;
+    await initPromise;
     return;
   }
-  if (!initPromise) {
-    initPromise = initZstd(wasmPath)
-      .then(() => {
-        cachedDctx = createDCtx();
-        initializedWasmPath = wasmPath;
-        return cachedDctx;
-      })
-      .catch((error) => {
-        initPromise = null;
-        throw error;
-      });
-  }
+  initializedWasmPath = wasmPath;
+  initPromise = initZstd(wasmPath)
+    .then(() => {
+      cachedDctx = createDCtx();
+      return cachedDctx;
+    })
+    .catch((error) => {
+      initPromise = null;
+      initializedWasmPath = undefined;
+      throw error;
+    });
   await initPromise;
 }
 
@@ -190,6 +191,8 @@ function formatDistributedStage(stage: DecodedStageDump, depth: number, isHead: 
   }
 
   const bodyLines: string[] = [];
+  // Non-head stages keep per-task `{task:value}` maps even when tasks=1 so distributed
+  // metric attribution places every worker stage in the same per-instance cohort.
   formatPlanLines(stage.plan, 0, !isHead, bodyLines);
   for (const line of bodyLines) {
     out.push(`${prefix}│ ${line}`);
@@ -237,7 +240,4 @@ export function decodePlanDumpToTextSync(input: string): string {
   return formatPlanDumpAsAscii(decodePlanDumpSync(input));
 }
 
-export { decompressMetricValue, DecodedMetricEntry, MetricValueCase } from './metrics';
-export { decodeBase64 } from './base64';
-export { getPlanDumpDictionaryBytes } from './plan-dump-dict';
-export { StageDump, PlanDump, MetricColumn, Metric, StageDumpSchema } from './generated/metrics_pb';
+export type { DecodedMetricEntry } from './metrics';

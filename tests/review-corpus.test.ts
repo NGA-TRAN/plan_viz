@@ -72,15 +72,7 @@ describe('review corpus input classification', () => {
 test('corpus CLI keeps original evidence, extracts known logs, and still reports malformed plans', () => {
   // CI runs tests before its build job; exercise the real CLI against a fresh build.
   execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', 'tsconfig.build.json']);
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  require('esbuild').buildSync({
-    entryPoints: ['src/parsers/plan-dump/plan-dump-dict.ts'],
-    bundle: true,
-    format: 'cjs',
-    target: 'node20',
-    loader: { '.zdict': 'binary' },
-    outfile: 'dist/parsers/plan-dump/plan-dump-dict.js',
-  });
+  execFileSync(process.execPath, [path.resolve(__dirname, '..', 'scripts', 'build-plan-dump.cjs')]);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-viz-corpus-'));
   try {
     const input = path.join(root, 'input'), output = path.join(root, 'output');

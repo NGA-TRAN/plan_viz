@@ -13,7 +13,8 @@ behavior. Add the newest review first.
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4` |
 | Next work                | Optional metrics/structural views and reusable samples merged through [PR #83](https://github.com/NGA-TRAN/plan_viz/pull/83). Use the packaged integration guide for viewer adoption; newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
 | Next comparison baseline | DataFusion stable 55.2.0, main `60e3d5c40487f600f6a7aa0a9f0b042d63930b8f`; Distributed stable v4.0.0, main `a976e71dbc25c1278ea7553917b409e03bf001cf` |
-| Audited support          | Existing catalog and Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained; vendored plan-dump schema/dictionary (`metrics.proto`, `plan_dump.zdict`, `plan_dump_display.rs` formatting) synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21) |
+| Audited support          | Existing catalog and Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained                    |
+| Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and `plan_dump_display.rs` formatting synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); source provenance only, separate from audited support |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
 

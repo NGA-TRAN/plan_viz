@@ -1,14 +1,13 @@
 import { create } from '@bufbuild/protobuf';
 import {
-  decodeBase64,
   decodePlanDump,
   decodePlanDumpToText,
-  decompressMetricValue,
   formatPlanDumpAsAscii,
-  getPlanDumpDictionaryBytes,
   initPlanDumpDecoder,
   isPlanDump,
 } from '../index';
+import { decodeBase64 } from '../base64';
+import { getPlanDumpDictionaryBytes } from '../plan-dump-dict';
 import {
   AvgLatencySchema,
   CurrentMemoryUsageSchema,
@@ -24,6 +23,7 @@ import {
   StartTimestampSchema,
 } from '../generated/metrics_pb';
 import {
+  decompressMetricValue,
   humanReadableCount,
   humanReadableDuration,
   humanReadableSize,
