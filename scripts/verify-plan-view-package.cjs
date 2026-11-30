@@ -24,8 +24,14 @@ function run(command, args, cwd = root) {
   const installed = path.join(consumer, 'node_modules', 'plan-viz');
   fs.mkdirSync(installed, { recursive: true });
   run('tar', ['-xzf', path.join(directory, archive.filename), '--strip-components=1', '-C', installed]);
-  // Reuse the already installed runtime dependency; no network or dependency upgrade.
-  fs.symlinkSync(path.join(root, 'node_modules', 'commander'), path.join(consumer, 'node_modules', 'commander'), 'dir');
+  // Reuse the already installed runtime dependencies; no network or dependency upgrade.
+  for (const dep of Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies || {})) {
+    const scope = dep.startsWith('@') ? dep.split('/')[0] : dep;
+    const target = path.join(consumer, 'node_modules', scope);
+    if (!fs.existsSync(target)) {
+      fs.symlinkSync(path.join(root, 'node_modules', scope), target, 'dir');
+    }
+  }
 
   const guide = fs.readFileSync(path.join(installed, 'docs/PLAN_VISUALIZER_INTEGRATION.md'), 'utf8');
   const example = guide.match(/```ts\n([\s\S]*?)\n```/);

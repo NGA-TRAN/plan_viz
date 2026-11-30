@@ -1,4 +1,5 @@
 import { CapturedInput, DeclaredProvenance, RawField, SectionDescriptor, SourceSpan, VariantDescriptor } from '../types/plan-view.types';
+import { decodePlanDumpToText, isPlanDump } from '../parsers/plan-dump';
 import { PlanViewError } from './errors';
 import { fieldTokens, metricTokens } from './fields';
 
@@ -50,6 +51,9 @@ export function originalSpans(variant: VariantDescriptor, span: SourceSpan): Sou
     const end = Math.min(span.end, m.normalized.end);
     if (end <= start) return [];
     const original = m.original[0];
+    if (original.end - original.start !== m.normalized.end - m.normalized.start) {
+      return [{ start: original.start, end: original.end }];
+    }
     return [{ start: original.start + start - m.normalized.start, end: original.start + end - m.normalized.start }];
   });
 }
@@ -80,7 +84,7 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
   const sections: SectionDescriptor[] = [];
   let title = 'Plan';
   let pending: Line[] = [];
-  const flush = (): void => {
+  const flush = async (): Promise<void> => {
     if (!pending.some((l) => l.text.trim())) {
       pending = []; return;
     }
@@ -123,17 +127,40 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
       const resultTable = plain.findIndex((l) => /^\+[-+]+\+$/.test(l.text));
       if (resultTable > 0) plain.splice(resultTable);
       while (plain.length && !plain.at(-1)!.text.trim()) plain.pop();
-      variants.push(makeVariant('v1', 'Physical plan', 'physical', plain));
+      const plainText = plain.map((l) => l.text).join('\n');
+      if (isPlanDump(plainText)) {
+        let decodedText: string;
+        try {
+          decodedText = await decodePlanDumpToText(plainText);
+        } catch (error) {
+          throw new PlanViewError('INVALID_PLAN', error instanceof Error ? error.message : 'Invalid plan dump.');
+        }
+        const dumpSpan: SourceSpan = { start: plain[0].start, end: plain.at(-1)!.end };
+        const decodedLines = sourceLines(decodedText);
+        variants.push({
+          id: 'v1',
+          label: 'Plan dump',
+          kind: 'physical',
+          spans: [dumpSpan],
+          normalizedText: decodedText,
+          sourceMap: decodedLines.map((line) => ({
+            normalized: { start: line.start, end: line.end },
+            original: [dumpSpan],
+          })),
+        });
+      } else {
+        variants.push(makeVariant('v1', 'Physical plan', 'physical', plain));
+      }
     }
     sections.push({ id, number: sections.length + 1, title, spans: pending.map(({ start, end }) => ({ start, end })), variants });
     pending = [];
   };
   for (const line of lines) {
     if (/^#{2,3}\s/.test(line.text)) {
-      flush(); title = line.text.replace(/^#+\s*/, '');
+      await flush(); title = line.text.replace(/^#+\s*/, '');
     } else pending.push(line);
   }
-  flush();
+  await flush();
   for (const section of sections) {
     for (const variant of section.variants) {
       let stageId: string | null = null;

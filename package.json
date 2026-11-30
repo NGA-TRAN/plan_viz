@@ -4,11 +4,15 @@
   "description": "Convert Apache Data Fusion Physical Execution Plans to Excalidraw JSON format",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "browser": {
+    "./dist/parsers/plan-dump/zstd-loader.js": "./dist/parsers/plan-dump/zstd-loader.browser.mjs"
+  },
   "bin": {
     "plan-viz": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && esbuild src/parsers/plan-dump/plan-dump-dict.ts --bundle --format=cjs --loader:.zdict=binary --outfile=dist/parsers/plan-dump/plan-dump-dict.js && cp src/parsers/plan-dump/zstd-loader.ts dist/parsers/plan-dump/zstd-loader.browser.mjs",
+    "proto:gen": "protoc -I src/parsers/plan-dump --plugin=protoc-gen-es=./node_modules/.bin/protoc-gen-es --es_out=src/parsers/plan-dump/generated --es_opt=target=ts src/parsers/plan-dump/metrics.proto",
     "clean": "rimraf dist coverage",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -57,9 +61,12 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@bokuweb/zstd-wasm": "^0.0.27",
+    "@bufbuild/protobuf": "^2.17.0",
     "commander": "^12.1.0"
   },
   "devDependencies": {
+    "@bufbuild/protoc-gen-es": "^2.17.0",
     "@excalidraw/excalidraw": "0.18.1",
     "@excalidraw/utils": "0.1.5",
     "@types/jest": "^29.5.12",

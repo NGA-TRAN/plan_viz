@@ -4,6 +4,7 @@ import { Command } from 'commander';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ConverterService } from './services/converter.service';
+import { initPlanDumpDecoder, isPlanDump } from './parsers/plan-dump';
 import { hasViewOptions, runPlanViewCli, ViewCliOptions } from './plan-view-cli';
 import { getPlanViewCapabilities } from './analysis/metrics/catalog';
 
@@ -103,6 +104,11 @@ program
       }
 
       // Convert
+      if (isPlanDump(planText)) {
+        // The plan dumps are zstd compressed, and the zstd decompressor is a WASM library that
+        // needs to be loaded asynchronously once at the beginning of the program.
+        await initPlanDumpDecoder();
+      }
       const result = new ConverterService(config).convertDetailed(planText);
       for (const diagnostic of result.diagnostics) console.error(diagnostic.code + ': ' + diagnostic.message);
       const excalidrawData = result.scene;

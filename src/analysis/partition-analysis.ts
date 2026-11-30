@@ -114,7 +114,7 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
       }
     }
     if (node.operator === 'DistributedUnionExec') known(p.capacity === 'unknown' ? undefined : Number(p.capacity), 'UNION task capacity');
-    if (children.length === 0 && p.file_groups) known(Number(p.file_groups.match(/^\{?(\d+) groups?:/)?.[1]), 'declared file groups');
+    if (children.length === 0 && p.file_groups) known(Number(p.file_groups.match(/^\{?(\d+) groups?(?::|\}?$)/)?.[1]), 'declared file groups');
     if (family === 'RepartitionExec' && p.partitioning && children.length === 1) {
       known(Number(p.partitioning.match(/^(?:Hash\(\[.*\],\s*|RoundRobinBatch\()(\d+)\)$/s)?.[1]), 'repartition contract');
     }

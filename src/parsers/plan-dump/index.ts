@@ -1,0 +1,229 @@
+/**
+ * Decoder and ASCII formatter for DataFusion Distributed plan dumps
+ * (base64 + zstd with dictionary + protobuf `metrics.StageDump`).
+ */
+
+import { fromBinary } from '@bufbuild/protobuf';
+import { createDCtx, decompressUsingDict, init as initZstd } from './zstd-loader';
+import { decodeBase64, isBase64Zstd } from './base64';
+import { PlanDump, StageDump, StageDumpSchema } from './generated/metrics_pb';
+import { DecodedMetricEntry, formatMetricEntries, undumpMetrics } from './metrics';
+import { getPlanDumpDictionaryBytes } from './plan-dump-dict';
+
+const LEAF_DISPLAY = 'DistributedLeafExec:';
+const BOX_FOOTER = '└' + '─'.repeat(50);
+
+export interface DecodedPlanDump {
+  display: string;
+  metrics: DecodedMetricEntry[];
+  children: DecodedPlanDump[];
+  inputStage?: DecodedStageDump;
+}
+
+export interface DecodedStageDump {
+  stageId: number;
+  tasks: number;
+  partitions: number;
+  metrics: DecodedMetricEntry[];
+  plan?: DecodedPlanDump;
+}
+
+let cachedDctx: number | null = null;
+let initPromise: Promise<number> | null = null;
+
+/**
+ * Initializes the Zstandard WASM decoder for `plan_dump.zdict`.
+ * Must be awaited once before calling synchronous APIs (`decodePlanDumpSync`,
+ * `convertPlanToExcalidraw`, `PlanDocumentParser.parse`) on plan dumps.
+ * Async APIs (`decodePlanDump`, `inspectPlan`, `analyzePlan`, `convertPlanView`, CLI)
+ * call this automatically.
+ */
+export async function initPlanDumpDecoder(wasmPath?: string): Promise<void> {
+  if (cachedDctx !== null) return;
+  if (!initPromise) {
+    initPromise = initZstd(wasmPath).then(() => {
+      cachedDctx = createDCtx();
+      return cachedDctx;
+    });
+  }
+  await initPromise;
+}
+
+/**
+ * Returns true if `input` looks like a base64-encoded Zstandard plan dump
+ * produced by `datafusion_distributed::generate_plan_dump`.
+ */
+export function isPlanDump(input: string): boolean {
+  return isBase64Zstd(input);
+}
+
+function decodePlanNode(proto: PlanDump): DecodedPlanDump {
+  return {
+    display: proto.display,
+    metrics: undumpMetrics(proto.metrics),
+    children: proto.children.map(decodePlanNode),
+    inputStage: proto.inputStage ? decodeStageNode(proto.inputStage) : undefined,
+  };
+}
+
+function decodeStageNode(proto: StageDump): DecodedStageDump {
+  return {
+    stageId: Number(proto.stageId),
+    tasks: Number(proto.tasks),
+    partitions: Number(proto.partitions),
+    metrics: undumpMetrics(proto.metrics),
+    plan: proto.planDump ? decodePlanNode(proto.planDump) : undefined,
+  };
+}
+
+function decodeWithDctx(dctx: number, input: string): DecodedStageDump {
+  const compressed = decodeBase64(input);
+  let protoBytes: Uint8Array;
+  try {
+    protoBytes = decompressUsingDict(dctx, compressed, getPlanDumpDictionaryBytes());
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'zstd decompression failed';
+    throw new Error(`Plan dump is not valid zstd: ${detail}`);
+  }
+  const stageProto = fromBinary(StageDumpSchema, protoBytes);
+  const decoded = decodeStageNode(stageProto);
+  if (!decoded.plan) {
+    throw new Error('Plan dump does not contain a root execution plan');
+  }
+  return decoded;
+}
+
+/**
+ * Decodes a base64 + zstd + protobuf DataFusion Distributed plan dump
+ * into a structured stage/operator tree with decompressed metrics.
+ */
+export async function decodePlanDump(input: string): Promise<DecodedStageDump> {
+  await initPlanDumpDecoder();
+  return decodeWithDctx(cachedDctx!, input);
+}
+
+/**
+ * Synchronous variant of `decodePlanDump`. Requires `await initPlanDumpDecoder()`
+ * to have completed first.
+ */
+export function decodePlanDumpSync(input: string): DecodedStageDump {
+  if (cachedDctx === null) {
+    throw new Error(
+      'Plan dump decoder is not initialized; await initPlanDumpDecoder() first or use an async API (convertPlanView, inspectPlan, decodePlanDump).'
+    );
+  }
+  return decodeWithDctx(cachedDctx, input);
+}
+
+function collectInputStages(plan: DecodedPlanDump, out: DecodedStageDump[]): void {
+  if (plan.inputStage) {
+    out.push(plan.inputStage);
+  }
+  for (const child of plan.children) {
+    collectInputStages(child, out);
+  }
+}
+
+function formatPlanLines(plan: DecodedPlanDump, indent: number, perTask: boolean, out: string[]): void {
+  const pad = ' '.repeat(indent);
+
+  if (perTask && plan.display === LEAF_DISPLAY) {
+    out.push(pad + plan.display);
+    const byTask = new Map<number, DecodedMetricEntry[]>();
+    for (const entry of plan.metrics) {
+      const list = byTask.get(entry.task);
+      if (list) list.push(entry);
+      else byTask.set(entry.task, [entry]);
+    }
+    for (let taskIdx = 0; taskIdx < plan.children.length; taskIdx++) {
+      const variant = plan.children[taskIdx];
+      const taskMetrics = byTask.get(taskIdx);
+      const suffix = taskMetrics && taskMetrics.length > 0 ?
+        `, metrics=[${formatMetricEntries(taskMetrics, true)}]` :
+        '';
+      out.push(' '.repeat(indent + 2) + variant.display + suffix);
+    }
+    return;
+  }
+
+  const metricsStr = formatMetricEntries(plan.metrics, perTask);
+  const suffix = metricsStr ? `, metrics=[${metricsStr}]` : '';
+  out.push(pad + plan.display + suffix);
+
+  if (plan.inputStage) {
+    return;
+  }
+  for (const child of plan.children) {
+    formatPlanLines(child, indent + 2, perTask, out);
+  }
+}
+
+function formatDistributedStage(stage: DecodedStageDump, depth: number, isHead: boolean, out: string[]): void {
+  if (!stage.plan) {
+    throw new Error(`Plan dump stage ${stage.stageId} is missing its local plan`);
+  }
+  const prefix = '  '.repeat(depth);
+  const stageMetrics = formatMetricEntries(stage.metrics, !isHead && stage.tasks > 1);
+
+  if (isHead) {
+    const header = stageMetrics ?
+      `${prefix}┌───── DistributedExec ── ${stageMetrics}` :
+      `${prefix}┌───── DistributedExec`;
+    out.push(header);
+  } else {
+    const base = `${prefix}┌───── Stage ${stage.stageId} ── tasks=${stage.tasks}, partitions=${stage.partitions}`;
+    out.push(stageMetrics ? `${base} ${stageMetrics}` : base);
+  }
+
+  const bodyLines: string[] = [];
+  formatPlanLines(stage.plan, 0, true, bodyLines);
+  for (const line of bodyLines) {
+    out.push(`${prefix}│ ${line}`);
+  }
+  out.push(`${prefix}${BOX_FOOTER}`);
+
+  const inputs: DecodedStageDump[] = [];
+  collectInputStages(stage.plan, inputs);
+  for (const inputStage of inputs) {
+    formatDistributedStage(inputStage, depth + 1, false, out);
+  }
+}
+
+/**
+ * Formats a decoded `StageDump` as DataFusion / DataFusion Distributed ASCII plan text
+ * (`display_plan_ascii` format) suitable for `PlanDocumentParser` and `plan-view.service`.
+ */
+export function formatPlanDumpAsAscii(head: DecodedStageDump): string {
+  if (!head.plan) {
+    throw new Error('Plan dump does not contain a root execution plan');
+  }
+  const inputs: DecodedStageDump[] = [];
+  collectInputStages(head.plan, inputs);
+
+  const lines: string[] = [];
+  if (inputs.length === 0) {
+    formatPlanLines(head.plan, 0, false, lines);
+  } else {
+    formatDistributedStage(head, 0, true, lines);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Decodes a base64 + zstd + protobuf plan dump string directly into ASCII plan text.
+ */
+export async function decodePlanDumpToText(input: string): Promise<string> {
+  return formatPlanDumpAsAscii(await decodePlanDump(input));
+}
+
+/**
+ * Synchronous variant of `decodePlanDumpToText`. Requires `await initPlanDumpDecoder()` first.
+ */
+export function decodePlanDumpToTextSync(input: string): string {
+  return formatPlanDumpAsAscii(decodePlanDumpSync(input));
+}
+
+export { decompressMetricValue, DecodedMetricEntry, MetricValueCase } from './metrics';
+export { decodeBase64 } from './base64';
+export { getPlanDumpDictionaryBytes } from './plan-dump-dict';
+export { StageDump, PlanDump, MetricColumn, Metric, StageDumpSchema } from './generated/metrics_pb';
