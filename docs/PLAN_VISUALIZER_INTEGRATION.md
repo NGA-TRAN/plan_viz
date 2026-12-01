@@ -15,12 +15,16 @@ declarations. Import runtime functions and types from `plan-viz`.
    its re-exported declarations. Check `getPlanViewCapabilities().schemaVersion`
    and the exported functions. This API uses schema version `1`.
 3. Keep **Current plan** as the app's initial display. Existing callers of
-   `convertPlanToExcalidraw` can keep that synchronous API (if opting into
-   `datafusion-distributed` base64/zstd plan dumps via `plan-viz/plan-dump`,
-   `await initPlanDumpDecoder()` once beforehand for synchronous APIs such as
-   `convertPlanToExcalidraw` or `PlanDocumentParser.parse`). Callers using the new
-   API must `await convertPlanView`; its scene is `result.scene`, and plan dumps
-   are initialized automatically once `plan-viz/plan-dump` is imported.
+   `convertPlanToExcalidraw` can keep that synchronous API. Callers using the new
+   API must `await convertPlanView`; its scene is `result.scene`.
+   To also accept `datafusion-distributed` base64/zstd plan dumps, opt in by
+   importing `plan-viz/plan-dump` and hosting `plan-viz/zstd.wasm` (found at
+   `node_modules/plan-viz/dist/parsers/plan-dump/zstd.wasm`) as a static asset.
+   In browser IIFE bundles, call `await initPlanDumpDecoder(hostedWasmUrl)` once
+   before decoding dumps; in ESM bundles where `zstd.wasm` is served alongside
+   the bundle, `initPlanDumpDecoder()` resolves `./zstd.wasm` automatically.
+   Synchronous APIs (`convertPlanToExcalidraw`, `PlanDocumentParser.parse`) also
+   require `await initPlanDumpDecoder(hostedWasmUrl?)` beforehand.
 4. Preserve the app's existing parser, generator and distributed-worker settings.
    Both optional features off must produce the same ordinary drawing for the
    same selected input and configuration.

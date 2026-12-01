@@ -25,7 +25,10 @@ with `PlanDocumentParser`, `convertPlanToExcalidraw`, `inspectPlan`,
   zstd decoder once. Required before passing a plan dump to synchronous APIs
   (`convertPlanToExcalidraw`, `PlanDocumentParser.parse`, `decodePlanDumpToTextSync`);
   async APIs (`inspectPlan`, `analyzePlan`, `convertPlanView`, `decodePlanDumpToText`)
-  and the CLI call it automatically.
+  and the CLI call it automatically. In browser IIFE bundles, pass the hosted URL
+  of `plan-viz/zstd.wasm`; in ESM bundles, `./zstd.wasm` is resolved relative to
+  `import.meta.url` when omitted. In Node.js, an explicit file path is read from
+  disk when provided.
 - `decodePlanDumpToText(input: string): Promise<string>` — Decodes a plan dump
   to `display_plan_ascii` text with decompressed metrics.
 - `decodePlanDumpToTextSync(input: string): string` — Synchronous variant of

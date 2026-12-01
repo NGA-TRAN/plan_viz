@@ -62,6 +62,7 @@
       "types": "./dist/plan-dump.d.ts",
       "default": "./dist/plan-dump.js"
     },
+    "./zstd.wasm": "./dist/parsers/plan-dump/zstd.wasm",
     "./package.json": "./package.json"
   },
   "dependencies": {

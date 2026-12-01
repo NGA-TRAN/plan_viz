@@ -1,6 +1,6 @@
 {
   "root": true,
-  "ignorePatterns": ["examples/**/*"],
+  "ignorePatterns": ["examples/**/*", "src/parsers/plan-dump/zstd-loader.browser.ts"],
   "parser": "@typescript-eslint/parser",
   "parserOptions": {
     "ecmaVersion": 2022,
