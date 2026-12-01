@@ -19,9 +19,15 @@ export function isPlanDump(input: string): boolean {
   return /^[A-Za-z0-9+/]+=*$/.test(compact);
 }
 
+export interface DecodedPlanDumpTextResult {
+  text: string;
+  /** Maps 0-based line index in `text` -> metric name -> relative accuracy (> 0). */
+  metricAccuracyByLine: ReadonlyMap<number, ReadonlyMap<string, number>>;
+}
+
 export interface RegisteredPlanDumpDecoder {
-  decodeToText(input: string): Promise<string>;
-  decodeToTextSync(input: string): string;
+  decode(input: string): Promise<DecodedPlanDumpTextResult>;
+  decodeSync(input: string): DecodedPlanDumpTextResult;
 }
 
 let registeredDecoder: RegisteredPlanDumpDecoder | null = null;

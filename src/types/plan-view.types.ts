@@ -76,6 +76,7 @@ export interface RawField {
   name: string;
   rawValue: string;
   spans: readonly SourceSpan[];
+  relativeAccuracy?: number;
 }
 export interface CapturedInput {
   id: string;
@@ -126,7 +127,8 @@ export interface NormalizedValue {
   /** Canonical decimal string. No bigint or floating-point conversion in JSON. */
   decimal: string;
   unit: 'ns' | 'byte' | 'count';
-  precision: 'exact-token' | 'rounded-token';
+  precision: 'exact-token' | 'rounded-token' | 'approximate-bucket';
+  relativeAccuracy?: number;
 }
 export interface MetricObservation {
   id: string;

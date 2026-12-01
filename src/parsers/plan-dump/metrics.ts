@@ -24,6 +24,8 @@ export interface DecodedMetricEntry {
   task: number;
   values: bigint[];
   formattedValue: string;
+  /** Relative accuracy bound from `MetricColumn.relative_accuracy` (0 means exact). */
+  relativeAccuracy: number;
   sortKey: number;
 }
 
@@ -193,8 +195,8 @@ function formatMetricValue(kind: MetricValueCase, values: bigint[]): string {
   case 'spilledRows':
   case 'count':
   case 'gauge':
-    // Exact integers preserve full precision for downstream metric analysis
-    // while remaining valid under DataFusion's count grammar.
+    // Preserve integer representation (exact when relativeAccuracy === 0;
+    // approximate buckets carry `relativeAccuracy > 0` on the decoded entry).
     return values[0].toString();
   case 'spilledBytes':
   case 'outputBytes':
@@ -256,6 +258,7 @@ export function undumpMetrics(columns: MetricColumn[]): DecodedMetricEntry[] {
         task,
         values: vals,
         formattedValue: formatMetricValue(kind, vals),
+        relativeAccuracy: col.relativeAccuracy,
         sortKey,
       });
     }

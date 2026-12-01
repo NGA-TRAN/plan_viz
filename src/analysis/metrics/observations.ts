@@ -28,15 +28,22 @@ export function collectObservations(indexed: IndexedPlan, scopeId: string, optio
     const reportedTimer = !assumed && token.name === 'elapsed_compute' && scalar;
     const supported = !!definition && applicable(token.name, source?.operator);
     const canType = supported && (assumed || reportedTimer) && owner.kind !== 'unresolved';
-    const value = canType ? normalizeValue(raw, definition!.kind, assumed) : null;
+    const rawValue = canType ? normalizeValue(raw, definition!.kind, assumed) : null;
+    const approxAccuracy = field.relativeAccuracy && field.relativeAccuracy > 0 ? field.relativeAccuracy : undefined;
+    const value = rawValue && approxAccuracy !== undefined ?
+      { ...rawValue, precision: 'approximate-bucket' as const, relativeAccuracy: approxAccuracy } :
+      rawValue;
     const invalid = canType && !value && /^(?:-|NaN|Infinity)|^\d+(?:\.\d+)?\s*(?:ns|us|µs|μs|ms|s|B|KB|MB|GB|TB|K|M|T)?$/.test(raw);
     const interpretation = assumed && supported ? 'assumed-profile' : reportedTimer ? 'reported-only' : 'unknown';
     const reasons: string[] = [];
     if (!value) reasons.push(invalid ? 'Invalid value for this metric.' : owner.kind === 'unresolved' ? owner.reason : 'Metric definition, unit dialect or measurement scope is unresolved.');
+    if (approxAccuracy !== undefined) {
+      reasons.push(`Reconstructed from a lossy plan-dump bucket (±${Number((approxAccuracy * 100).toPrecision(4))}% relative accuracy).`);
+    }
     if (reportedTimer) reasons.push('Reported scalar duration comparison only; not CPU, self time, additive work or task attribution.');
     if (assumed) reasons.push('Producer profile is caller-assumed, not verified metadata.');
     const evidenceId = 'evidence:' + id;
-    evidence.push({ id: evidenceId, origin: 'input', kind: 'measurement', sourceIds: source ? [source.id] : [], spans: field.spans,
+    evidence.push({ id: evidenceId, origin: 'input', kind: approxAccuracy !== undefined ? 'estimate' : 'measurement', sourceIds: source ? [source.id] : [], spans: field.spans,
       rawFieldIds: [field.id], dependsOn: [...(source ? ['source:' + source.id] : []), ...(assumed ? ['profile:' + METRIC_PROFILE] : []),
         ...(exporter && owner.kind === 'instance' ? ['profile:' + EXPORT_PROFILE] : []), ...(options.provenance ? ['caller-provenance'] : [])], profileId: assumed ? METRIC_PROFILE : null,
       description: 'Reported ' + token.name + '; ' + reasons.join(' ') });

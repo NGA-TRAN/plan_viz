@@ -9,6 +9,7 @@ import { decodeBase64, isBase64Zstd } from './base64';
 import { PlanDump, StageDump, StageDumpSchema } from './generated/metrics_pb';
 import { DecodedMetricEntry, formatMetricEntries, undumpMetrics } from './metrics';
 import { getPlanDumpDictionaryBytes } from './plan-dump-dict';
+import { DecodedPlanDumpTextResult } from '../plan-dump-registry';
 
 const LEAF_DISPLAY = 'DistributedLeafExec:';
 const BOX_FOOTER = '└' + '─'.repeat(50);
@@ -158,7 +159,34 @@ function collectInputStages(plan: DecodedPlanDump, out: DecodedStageDump[]): voi
   }
 }
 
-function formatPlanLines(plan: DecodedPlanDump, indent: number, perTask: boolean, out: string[]): void {
+function recordLineAccuracies(
+  lineIndex: number,
+  entries: DecodedMetricEntry[],
+  accuracyByLine: Map<number, Map<string, number>>
+): void {
+  let lineMap = accuracyByLine.get(lineIndex);
+  for (const entry of entries) {
+    if (entry.relativeAccuracy > 0) {
+      if (!lineMap) {
+        lineMap = new Map();
+        accuracyByLine.set(lineIndex, lineMap);
+      }
+      const existing = lineMap.get(entry.name);
+      if (existing === undefined || entry.relativeAccuracy > existing) {
+        lineMap.set(entry.name, entry.relativeAccuracy);
+      }
+    }
+  }
+}
+
+function formatPlanLines(
+  plan: DecodedPlanDump,
+  indent: number,
+  perTask: boolean,
+  out: string[],
+  accuracyByLine: Map<number, Map<string, number>>,
+  lineOffset: number
+): void {
   const pad = ' '.repeat(indent);
 
   if (perTask && plan.display === LEAF_DISPLAY) {
@@ -175,29 +203,42 @@ function formatPlanLines(plan: DecodedPlanDump, indent: number, perTask: boolean
       const suffix = taskMetrics && taskMetrics.length > 0 ?
         `, metrics=[${formatMetricEntries(taskMetrics, true)}]` :
         '';
+      const lineIdx = lineOffset + out.length;
       out.push(' '.repeat(indent + 2) + variant.display + suffix);
+      if (taskMetrics) {
+        recordLineAccuracies(lineIdx, taskMetrics, accuracyByLine);
+      }
     }
     return;
   }
 
   const metricsStr = formatMetricEntries(plan.metrics, perTask);
   const suffix = metricsStr ? `, metrics=[${metricsStr}]` : '';
+  const lineIdx = lineOffset + out.length;
   out.push(pad + plan.display + suffix);
+  recordLineAccuracies(lineIdx, plan.metrics, accuracyByLine);
 
   if (plan.inputStage) {
     return;
   }
   for (const child of plan.children) {
-    formatPlanLines(child, indent + 2, perTask, out);
+    formatPlanLines(child, indent + 2, perTask, out, accuracyByLine, lineOffset);
   }
 }
 
-function formatDistributedStage(stage: DecodedStageDump, depth: number, isHead: boolean, out: string[]): void {
+function formatDistributedStage(
+  stage: DecodedStageDump,
+  depth: number,
+  isHead: boolean,
+  out: string[],
+  accuracyByLine: Map<number, Map<string, number>>
+): void {
   if (!stage.plan) {
     throw new Error(`Plan dump stage ${stage.stageId} is missing its local plan`);
   }
   const prefix = '  '.repeat(depth);
   const stageMetrics = formatMetricEntries(stage.metrics, !isHead && stage.tasks > 1);
+  const headerLineIdx = out.length;
 
   if (isHead) {
     const header = stageMetrics ?
@@ -208,11 +249,12 @@ function formatDistributedStage(stage: DecodedStageDump, depth: number, isHead: 
     const base = `${prefix}┌───── Stage ${stage.stageId} ── tasks=${stage.tasks}, partitions=${stage.partitions}`;
     out.push(stageMetrics ? `${base} ${stageMetrics}` : base);
   }
+  recordLineAccuracies(headerLineIdx, stage.metrics, accuracyByLine);
 
   const bodyLines: string[] = [];
   // Non-head stages keep per-task `{task:value}` maps even when tasks=1 so distributed
   // metric attribution places every worker stage in the same per-instance cohort.
-  formatPlanLines(stage.plan, 0, !isHead, bodyLines);
+  formatPlanLines(stage.plan, 0, !isHead, bodyLines, accuracyByLine, out.length);
   for (const line of bodyLines) {
     out.push(`${prefix}│ ${line}`);
   }
@@ -221,15 +263,15 @@ function formatDistributedStage(stage: DecodedStageDump, depth: number, isHead: 
   const inputs: DecodedStageDump[] = [];
   collectInputStages(stage.plan, inputs);
   for (const inputStage of inputs) {
-    formatDistributedStage(inputStage, depth + 1, false, out);
+    formatDistributedStage(inputStage, depth + 1, false, out, accuracyByLine);
   }
 }
 
 /**
  * Formats a decoded `StageDump` as DataFusion / DataFusion Distributed ASCII plan text
- * (`display_plan_ascii` format) suitable for `PlanDocumentParser` and `plan-view.service`.
+ * (`display_plan_ascii` format) along with per-line metric relative accuracy metadata.
  */
-export function formatPlanDumpAsAscii(head: DecodedStageDump): string {
+export function formatPlanDumpWithMetadata(head: DecodedStageDump): DecodedPlanDumpTextResult {
   if (!head.plan) {
     throw new Error('Plan dump does not contain a root execution plan');
   }
@@ -237,12 +279,21 @@ export function formatPlanDumpAsAscii(head: DecodedStageDump): string {
   collectInputStages(head.plan, inputs);
 
   const lines: string[] = [];
+  const metricAccuracyByLine = new Map<number, Map<string, number>>();
   if (inputs.length === 0) {
-    formatPlanLines(head.plan, 0, false, lines);
+    formatPlanLines(head.plan, 0, false, lines, metricAccuracyByLine, 0);
   } else {
-    formatDistributedStage(head, 0, true, lines);
+    formatDistributedStage(head, 0, true, lines, metricAccuracyByLine);
   }
-  return lines.join('\n');
+  return { text: lines.join('\n'), metricAccuracyByLine };
+}
+
+/**
+ * Formats a decoded `StageDump` as DataFusion / DataFusion Distributed ASCII plan text
+ * (`display_plan_ascii` format) suitable for `PlanDocumentParser` and `plan-view.service`.
+ */
+export function formatPlanDumpAsAscii(head: DecodedStageDump): string {
+  return formatPlanDumpWithMetadata(head).text;
 }
 
 /**
@@ -257,6 +308,16 @@ export async function decodePlanDumpToText(input: string): Promise<string> {
  */
 export function decodePlanDumpToTextSync(input: string): string {
   return formatPlanDumpAsAscii(decodePlanDumpSync(input));
+}
+
+/** Internal helper returning both ASCII text and per-line metric relative accuracy metadata. */
+export async function decodePlanDumpToResult(input: string): Promise<DecodedPlanDumpTextResult> {
+  return formatPlanDumpWithMetadata(await decodePlanDump(input));
+}
+
+/** Synchronous internal helper returning both ASCII text and per-line metric relative accuracy metadata. */
+export function decodePlanDumpToResultSync(input: string): DecodedPlanDumpTextResult {
+  return formatPlanDumpWithMetadata(decodePlanDumpSync(input));
 }
 
 export type { DecodedMetricEntry } from './metrics';

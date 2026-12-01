@@ -82,6 +82,7 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
     }
   }
   const sections: SectionDescriptor[] = [];
+  const accuracyByVariant = new Map<VariantDescriptor, ReadonlyMap<number, ReadonlyMap<string, number>>>();
   let title = 'Plan';
   let pending: Line[] = [];
   const flush = async (): Promise<void> => {
@@ -129,26 +130,28 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
       while (plain.length && !plain.at(-1)!.text.trim()) plain.pop();
       const plainText = plain.map((l) => l.text).join('\n');
       if (isPlanDump(plainText)) {
-        let decodedText: string;
+        let decoded: { text: string; metricAccuracyByLine: ReadonlyMap<number, ReadonlyMap<string, number>> };
         try {
-          decodedText = await getRegisteredPlanDumpDecoder().decodeToText(plainText);
+          decoded = await getRegisteredPlanDumpDecoder().decode(plainText);
         } catch (error) {
           throw new PlanViewError('INVALID_PLAN', error instanceof Error ? error.message : 'Invalid plan dump.');
         }
         const dumpSpan: SourceSpan = { start: plain[0].start, end: plain.at(-1)!.end };
-        const decodedLines = sourceLines(decodedText);
-        variants.push({
+        const decodedLines = sourceLines(decoded.text);
+        const dumpVariant: VariantDescriptor = {
           id: 'v1',
           label: 'Plan dump',
           kind: 'physical',
           spans: [dumpSpan],
-          normalizedText: decodedText,
+          normalizedText: decoded.text,
           sourceMap: decodedLines.map((line) => ({
             normalized: { start: line.start, end: line.end },
             original: [dumpSpan],
             opaque: true,
           })),
-        });
+        };
+        accuracyByVariant.set(dumpVariant, decoded.metricAccuracyByLine);
+        variants.push(dumpVariant);
       } else {
         variants.push(makeVariant('v1', 'Physical plan', 'physical', plain));
       }
@@ -165,12 +168,20 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
   for (const section of sections) {
     for (const variant of section.variants) {
       let stageId: string | null = null;
-      for (const line of sourceLines(variant.normalizedText)) {
+      const variantAccuracies = accuracyByVariant.get(variant);
+      const variantLines = sourceLines(variant.normalizedText);
+      for (let lineIdx = 0; lineIdx < variantLines.length; lineIdx++) {
+        const line = variantLines[lineIdx];
         const header = line.text.match(/^\s*┌─+\s*(Distributed\w*Exec|Stage\s+(\d+))/);
         if (header) stageId = header[2] ?? 'head';
-        for (const token of [...fieldTokens(line.text, line.start), ...metricTokens(line.text, line.start)]) {
+        const lineAccuracies = variantAccuracies?.get(lineIdx);
+        const ordinary = fieldTokens(line.text, line.start);
+        const metrics = metricTokens(line.text, line.start);
+        for (const token of [...ordinary, ...metrics]) {
+          const accuracy = metrics.includes(token) ? lineAccuracies?.get(token.name) : undefined;
           rawFields.push({ id: 'raw-' + (rawFields.length + 1), sectionId: section.id, variantId: variant.id,
-            sourceId: null, stageId, name: token.name, rawValue: token.rawValue, spans: originalSpans(variant, token.span) });
+            sourceId: null, stageId, name: token.name, rawValue: token.rawValue, spans: originalSpans(variant, token.span),
+            ...(accuracy && accuracy > 0 ? { relativeAccuracy: accuracy } : {}) });
         }
       }
     }

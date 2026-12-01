@@ -7,6 +7,8 @@
  */
 
 import {
+  decodePlanDumpToResult,
+  decodePlanDumpToResultSync,
   decodePlanDumpToText,
   decodePlanDumpToTextSync,
   initPlanDumpDecoder,
@@ -15,8 +17,8 @@ import {
 import { registerPlanDumpDecoder } from './parsers/plan-dump-registry';
 
 registerPlanDumpDecoder({
-  decodeToText: decodePlanDumpToText,
-  decodeToTextSync: decodePlanDumpToTextSync,
+  decode: decodePlanDumpToResult,
+  decodeSync: decodePlanDumpToResultSync,
 });
 
 export {

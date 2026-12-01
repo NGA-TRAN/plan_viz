@@ -15,7 +15,11 @@ When `plan-viz/plan-dump` is imported (or via the CLI), compressed
 `datafusion-distributed` plan dumps are captured as a physical variant labeled
 `"Plan dump"`. Because a decoded dump expands from a single compressed base64
 string, each `sourceMap` entry sets `opaque: true` and maps back to the full
-dump span rather than 1:1 character offsets.
+dump span rather than 1:1 character offsets. Metrics reconstructed from lossy
+DDSketch buckets (`relative_accuracy > 0`, such as default ±5% time and ±0.5%
+byte metrics) set `NormalizedValue.precision` to `'approximate-bucket'`, carry
+`relativeAccuracy` on both `RawField` and `NormalizedValue`, and record
+`estimate` evidence so they remain distinguishable from exact measurements.
 
 ## Library and app integration
 

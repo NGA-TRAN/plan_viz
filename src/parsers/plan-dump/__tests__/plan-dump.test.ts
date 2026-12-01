@@ -178,7 +178,9 @@ describe('plan-dump end-to-end loading in plan-viz', () => {
     const scene = convertPlanToExcalidraw(SINGLE_NODE_DUMP);
     expect(scene.elements.length).toBeGreaterThan(0);
 
-    const inspected = await inspectPlan(SINGLE_NODE_DUMP);
+    const inspected = await inspectPlan(SINGLE_NODE_DUMP, {
+      interpretation: { metricProfile: 'datafusion-7865139' },
+    });
     expect(inspected.status).toBe('ready');
     if (inspected.status === 'ready') {
       expect(inspected.input.originalText).toBe(SINGLE_NODE_DUMP);
@@ -186,6 +188,23 @@ describe('plan-dump end-to-end loading in plan-viz', () => {
       const elapsed = inspected.metrics.find((m) => m.name === 'elapsed_compute');
       expect(elapsed?.present).toBe(true);
       expect(elapsed?.comparableCount).toBe(3);
+
+      // Lossy DDSketch metrics preserve approximate-bucket precision and relativeAccuracy;
+      // exact metrics (output_rows with relative_accuracy=0) stay exact-token.
+      const elapsedObs = inspected.observations.find((o) => o.metric === 'elapsed_compute');
+      expect(elapsedObs?.value?.precision).toBe('approximate-bucket');
+      expect(elapsedObs?.value?.relativeAccuracy).toBe(0.05);
+      expect(elapsedObs?.reasons.some((r) => r.includes('±5% relative accuracy'))).toBe(true);
+      const elapsedEv = inspected.evidence.find((e) => e.id === elapsedObs?.evidenceIds[0]);
+      expect(elapsedEv?.kind).toBe('estimate');
+
+      const bytesObs = inspected.observations.find((o) => o.metric === 'output_bytes');
+      expect(bytesObs?.value?.precision).toBe('approximate-bucket');
+      expect(bytesObs?.value?.relativeAccuracy).toBe(0.005);
+
+      const rowsObs = inspected.observations.find((o) => o.metric === 'output_rows');
+      expect(rowsObs?.value?.precision).toBe('exact-token');
+      expect(rowsObs?.value?.relativeAccuracy).toBeUndefined();
     }
 
     const view = await convertPlanView(SINGLE_NODE_DUMP, {

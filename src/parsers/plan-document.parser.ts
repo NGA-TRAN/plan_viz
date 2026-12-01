@@ -34,7 +34,7 @@ export class PlanDocumentParser {
     }
     const selected = sections[(section ?? 1) - 1];
     if (!Number.isInteger(section ?? 1) || !selected) throw new Error('Invalid plan section: ' + section);
-    const sectionText = isPlanDump(selected.text) ? getRegisteredPlanDumpDecoder().decodeToTextSync(selected.text) : selected.text;
+    const sectionText = isPlanDump(selected.text) ? getRegisteredPlanDumpDecoder().decodeSync(selected.text).text : selected.text;
     const parser = new ExecutionPlanParser(this.config);
     const normalized = parser.extractPhysicalPlanFromExplain(sectionText) ?? sectionText;
     // Some snapshots append a query-result table after the complete physical plan.
