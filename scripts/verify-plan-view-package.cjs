@@ -24,6 +24,11 @@ function run(command, args, cwd = root) {
   const installed = path.join(consumer, 'node_modules', 'plan-viz');
   fs.mkdirSync(installed, { recursive: true });
   run('tar', ['-xzf', path.join(directory, archive.filename), '--strip-components=1', '-C', installed]);
+  // The zstd dictionary ships once, in JavaScript; a literal-typed export would copy it into declarations.
+  const dictionaryPrefix = fs.readFileSync(path.join(root, 'src/parsers/plan-dump/plan_dump.zdict')).toString('base64').slice(0, 256);
+  const dictionaryDeclarations = files.filter(file => file.endsWith('.d.ts')
+    && fs.readFileSync(path.join(installed, file), 'utf8').includes(dictionaryPrefix));
+  assert.deepEqual(dictionaryDeclarations, [], 'Declarations embed the plan-dump dictionary');
   // Reuse the already installed runtime dependencies; no network or dependency upgrade.
   for (const dep of Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies || {})) {
     const scope = dep.startsWith('@') ? dep.split('/')[0] : dep;
@@ -203,7 +208,8 @@ export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpD
   const report = { directory, packageVersion: archive.version, fileCount: files.length,
     packagedDocs: true, packagedSamples: true, sampleDefaultParity: true, sampleMetricProfiles: true,
     guideTypecheck: true, node10Typecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,
-    whiteZeroPalettes: true, operatorFills: true, browserBundle: true, planDumpBrowserRuntime: true };
+    whiteZeroPalettes: true, operatorFills: true, browserBundle: true, planDumpBrowserRuntime: true,
+    declarationsExcludeDictionary: true };
   fs.writeFileSync(path.join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
 })().catch(error => { console.error('Package check failed; artifacts: ' + directory, error); process.exitCode = 1; });
