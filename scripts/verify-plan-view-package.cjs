@@ -53,6 +53,14 @@ if (false) {
   run(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'ES2022',
     '--module', 'Node16', '--moduleResolution', 'Node16', '--lib', 'ES2022,DOM',
     '--typeRoots', path.join(root, 'node_modules/@types'), '--types', 'node', 'consumer.ts'], consumer);
+  // Node10 resolution ignores `exports`, so subpath declarations must also resolve without it.
+  fs.writeFileSync(path.join(consumer, 'node10-consumer.ts'), `import { convertPlanToExcalidraw } from 'plan-viz';
+import { decodePlanDumpToText, initPlanDumpDecoder, isPlanDump } from 'plan-viz/plan-dump';
+export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpDecoder, isPlanDump];
+`);
+  run(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'ES2022',
+    '--module', 'CommonJS', '--moduleResolution', 'Node10', '--lib', 'ES2022,DOM',
+    '--typeRoots', path.join(root, 'node_modules/@types'), '--types', 'node', 'node10-consumer.ts'], consumer);
 
   run(process.execPath, ['-e', `
     const assert = require('node:assert/strict');
@@ -194,7 +202,7 @@ if (false) {
   }
   const report = { directory, packageVersion: archive.version, fileCount: files.length,
     packagedDocs: true, packagedSamples: true, sampleDefaultParity: true, sampleMetricProfiles: true,
-    guideTypecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,
+    guideTypecheck: true, node10Typecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,
     whiteZeroPalettes: true, operatorFills: true, browserBundle: true, planDumpBrowserRuntime: true };
   fs.writeFileSync(path.join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
