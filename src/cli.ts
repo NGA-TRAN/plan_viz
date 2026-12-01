@@ -105,7 +105,9 @@ program
       }
 
       // Convert
-      if (planSections(planText).some((section) => isPlanDump(section.text))) {
+      const sections = planSections(planText);
+      const selectedSection = sections[(options.section ?? 1) - 1];
+      if (selectedSection && isPlanDump(selectedSection.text)) {
         // Dynamically load opt-in plan-dump support and initialize the WASM zstd decoder.
         const { initPlanDumpDecoder } = await import('./plan-dump');
         await initPlanDumpDecoder();

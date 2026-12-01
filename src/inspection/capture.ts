@@ -82,10 +82,9 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
     }
   }
   const sections: SectionDescriptor[] = [];
-  const accuracyByVariant = new Map<VariantDescriptor, ReadonlyMap<number, ReadonlyMap<string, number>>>();
   let title = 'Plan';
   let pending: Line[] = [];
-  const flush = async (): Promise<void> => {
+  const flush = (): void => {
     if (!pending.some((l) => l.text.trim())) {
       pending = []; return;
     }
@@ -130,28 +129,21 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
       while (plain.length && !plain.at(-1)!.text.trim()) plain.pop();
       const plainText = plain.map((l) => l.text).join('\n');
       if (isPlanDump(plainText)) {
-        let decoded: { text: string; metricAccuracyByLine: ReadonlyMap<number, ReadonlyMap<string, number>> };
-        try {
-          decoded = await getRegisteredPlanDumpDecoder().decode(plainText);
-        } catch (error) {
-          throw new PlanViewError('INVALID_PLAN', error instanceof Error ? error.message : 'Invalid plan dump.');
-        }
         const dumpSpan: SourceSpan = { start: plain[0].start, end: plain.at(-1)!.end };
-        const decodedLines = sourceLines(decoded.text);
-        const dumpVariant: VariantDescriptor = {
+        // Defer decoding until section selection so an invalid dump in an unselected
+        // section never blocks inspecting or selecting another valid section.
+        variants.push({
           id: 'v1',
           label: 'Plan dump',
           kind: 'physical',
           spans: [dumpSpan],
-          normalizedText: decoded.text,
-          sourceMap: decodedLines.map((line) => ({
-            normalized: { start: line.start, end: line.end },
+          normalizedText: plainText,
+          sourceMap: [{
+            normalized: { start: 0, end: plainText.length },
             original: [dumpSpan],
             opaque: true,
-          })),
-        };
-        accuracyByVariant.set(dumpVariant, decoded.metricAccuracyByLine);
-        variants.push(dumpVariant);
+          }],
+        });
       } else {
         variants.push(makeVariant('v1', 'Physical plan', 'physical', plain));
       }
@@ -161,30 +153,83 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
   };
   for (const line of lines) {
     if (/^#{2,3}\s/.test(line.text)) {
-      await flush(); title = line.text.replace(/^#+\s*/, '');
+      flush(); title = line.text.replace(/^#+\s*/, '');
     } else pending.push(line);
   }
-  await flush();
+  flush();
   for (const section of sections) {
     for (const variant of section.variants) {
+      if (variant.label === 'Plan dump' && isPlanDump(variant.normalizedText)) continue;
       let stageId: string | null = null;
-      const variantAccuracies = accuracyByVariant.get(variant);
-      const variantLines = sourceLines(variant.normalizedText);
-      for (let lineIdx = 0; lineIdx < variantLines.length; lineIdx++) {
-        const line = variantLines[lineIdx];
+      for (const line of sourceLines(variant.normalizedText)) {
         const header = line.text.match(/^\s*┌─+\s*(Distributed\w*Exec|Stage\s+(\d+))/);
         if (header) stageId = header[2] ?? 'head';
-        const lineAccuracies = variantAccuracies?.get(lineIdx);
-        const ordinary = fieldTokens(line.text, line.start);
-        const metrics = metricTokens(line.text, line.start);
-        for (const token of [...ordinary, ...metrics]) {
-          const accuracy = metrics.includes(token) ? lineAccuracies?.get(token.name) : undefined;
+        for (const token of [...fieldTokens(line.text, line.start), ...metricTokens(line.text, line.start)]) {
           rawFields.push({ id: 'raw-' + (rawFields.length + 1), sectionId: section.id, variantId: variant.id,
-            sourceId: null, stageId, name: token.name, rawValue: token.rawValue, spans: originalSpans(variant, token.span),
-            ...(accuracy && accuracy > 0 ? { relativeAccuracy: accuracy } : {}) });
+            sourceId: null, stageId, name: token.name, rawValue: token.rawValue, spans: originalSpans(variant, token.span) });
         }
       }
     }
   }
   return { id: 'sha256:' + contentHash, contentHash, parserSchemaVersion: 1, originalText: text, sections, rawFields, callerProvenance: provenance ?? null };
+}
+
+/**
+ * Decodes a selected `'Plan dump'` variant and captures its raw fields (including
+ * per-metric relative accuracy bounds from lossy DDSketch buckets).
+ */
+export async function decodeCapturedPlanDumpVariant(
+  input: CapturedInput,
+  section: SectionDescriptor,
+  variant: VariantDescriptor
+): Promise<{ input: CapturedInput; variant: VariantDescriptor }> {
+  let decoded: { text: string; metricAccuracyByLine: ReadonlyMap<number, ReadonlyMap<string, number>> };
+  try {
+    decoded = await getRegisteredPlanDumpDecoder().decode(variant.normalizedText);
+  } catch (error) {
+    throw new PlanViewError('INVALID_PLAN', error instanceof Error ? error.message : 'Invalid plan dump.');
+  }
+  const dumpSpan = variant.spans[0];
+  const decodedLines = sourceLines(decoded.text);
+  const decodedVariant: VariantDescriptor = {
+    ...variant,
+    normalizedText: decoded.text,
+    sourceMap: decodedLines.map((line) => ({
+      normalized: { start: line.start, end: line.end },
+      original: [dumpSpan],
+      opaque: true,
+    })),
+  };
+  const extraFields: RawField[] = [];
+  let nextId = input.rawFields.length + 1;
+  let stageId: string | null = null;
+  for (let lineIdx = 0; lineIdx < decodedLines.length; lineIdx++) {
+    const line = decodedLines[lineIdx];
+    const header = line.text.match(/^\s*┌─+\s*(Distributed\w*Exec|Stage\s+(\d+))/);
+    if (header) stageId = header[2] ?? 'head';
+    const lineAccuracies = decoded.metricAccuracyByLine.get(lineIdx);
+    const ordinary = fieldTokens(line.text, line.start);
+    const metrics = metricTokens(line.text, line.start);
+    for (const token of [...ordinary, ...metrics]) {
+      const accuracy = metrics.includes(token) ? lineAccuracies?.get(token.name) : undefined;
+      extraFields.push({
+        id: 'raw-' + nextId++,
+        sectionId: section.id,
+        variantId: decodedVariant.id,
+        sourceId: null,
+        stageId,
+        name: token.name,
+        rawValue: token.rawValue,
+        spans: [dumpSpan],
+        ...(accuracy && accuracy > 0 ? { relativeAccuracy: accuracy } : {}),
+      });
+    }
+  }
+  const updatedSections = input.sections.map((s) =>
+    s.id === section.id ? { ...s, variants: s.variants.map((v) => (v.id === variant.id ? decodedVariant : v)) } : s
+  );
+  return {
+    input: { ...input, sections: updatedSections, rawFields: [...input.rawFields, ...extraFields] },
+    variant: decodedVariant,
+  };
 }

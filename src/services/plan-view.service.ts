@@ -1,6 +1,7 @@
 import { PlanAnalysisOptions, PlanAnalysisResult, PlanInspection, PlanInspectionOptions, ReadyPlanInspection, PlanViewOptions, PlanViewResult, EvidenceRecord, Diagnostic } from '../types/plan-view.types';
 import { PlanDocument } from '../types/plan-document.types';
-import { captureInput } from '../inspection/capture';
+import { captureInput, decodeCapturedPlanDumpVariant } from '../inspection/capture';
+import { isPlanDump } from '../parsers/plan-dump-registry';
 import { indexPlan, IndexedPlan } from '../inspection/source-index';
 import { PlanViewError } from '../inspection/errors';
 import { validateOptions } from '../inspection/options';
@@ -30,18 +31,23 @@ function parsePhysical(text: string, options: PlanInspectionOptions): PlanDocume
 
 async function inspect(text: string, options: PlanInspectionOptions): Promise<InspectionWork> {
   validateOptions(options);
-  const input = await captureInput(text, options.provenance);
+  let input = await captureInput(text, options.provenance);
   if (!input.sections.length) throw new PlanViewError('INVALID_PLAN', 'Execution plan text cannot be empty');
   const unselected: InspectionWork = { inspection: { schemaVersion: 1, status: 'selection-required', input, selection: null, document: null, index: null, observations: [], metrics: [], evidence: [], diagnostics: [] } };
   if (options.input?.section === undefined && input.sections.length > 1) return unselected;
   const section = input.sections[(options.input?.section ?? 1) - 1];
   if (!section) throw new PlanViewError('INVALID_SECTION', 'Section is not in the captured input.');
-  const variant = options.input?.variant === undefined ? section.variants.find((v) => v.kind === 'physical') : section.variants.find((v) => v.id === options.input!.variant);
+  let variant = options.input?.variant === undefined ? section.variants.find((v) => v.kind === 'physical') : section.variants.find((v) => v.id === options.input!.variant);
   if (!variant) {
     if (options.input?.variant !== undefined) throw new PlanViewError('INVALID_VARIANT', 'Variant is not in the selected section.');
     return unselected;
   }
   if (variant.kind !== 'physical') throw new PlanViewError('UNSUPPORTED_VARIANT', 'Only physical plan variants can be analyzed.');
+  if (variant.label === 'Plan dump' && isPlanDump(variant.normalizedText)) {
+    const decoded = await decodeCapturedPlanDumpVariant(input, section, variant);
+    input = decoded.input;
+    variant = decoded.variant;
+  }
   const selection = { sectionId: section.id, section: section.number, variantId: variant.id };
   let document: PlanDocument;
   let indexed: IndexedPlan;

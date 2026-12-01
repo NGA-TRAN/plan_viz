@@ -13,7 +13,9 @@ guides ship in the npm package alongside the public TypeScript declarations.
 
 When `plan-viz/plan-dump` is imported (or via the CLI), compressed
 `datafusion-distributed` plan dumps are captured as a physical variant labeled
-`"Plan dump"`. Because a decoded dump expands from a single compressed base64
+`"Plan dump"`. Decoding is deferred until the section is selected, so an invalid
+dump in an unselected section does not prevent inspecting or selecting another
+valid section. Because a decoded dump expands from a single compressed base64
 string, each `sourceMap` entry sets `opaque: true` and maps back to the full
 dump span rather than 1:1 character offsets. Metrics reconstructed from lossy
 DDSketch buckets (`relative_accuracy > 0`, such as default ±5% time and ±0.5%

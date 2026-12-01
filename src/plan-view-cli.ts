@@ -65,7 +65,11 @@ export async function runPlanViewCli(program: Command, options: ViewCliOptions, 
       metrics: metricOptions(options), structure: options.structure,
       interpretation: { operatorProfile: options.operatorProfile, metricProfile: options.metricProfile, exportProfile: options.exportProfile } };
     const text = fs.readFileSync(options.input ? path.resolve(options.input) : 0, 'utf8');
-    if (planSections(text).some((section) => isPlanDump(section.text))) {
+    const sections = planSections(text);
+    const selectedSection = config.input?.section !== undefined ?
+      sections[config.input.section - 1] :
+      sections.length === 1 ? sections[0] : undefined;
+    if (selectedSection && isPlanDump(selectedSection.text)) {
       const { initPlanDumpDecoder } = await import('./plan-dump');
       await initPlanDumpDecoder();
     }

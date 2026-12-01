@@ -270,6 +270,17 @@ describe('plan-dump end-to-end loading in plan-viz', () => {
     await expect(initPlanDumpDecoder('/nonexistent/zstd.wasm')).rejects.toThrow('already initialized');
   });
 
+  it('does not reject a valid selected section when another section has a malformed dump', async () => {
+    const mixed = '## Good\nEmptyExec\n## Broken\nKLUv/AAAA\n';
+    const unselected = await inspectPlan(mixed);
+    expect(unselected.status).toBe('selection-required');
+
+    const good = await inspectPlan(mixed, { input: { section: 1 } });
+    expect(good.status).toBe('ready');
+
+    await expect(inspectPlan(mixed, { input: { section: 2 } })).rejects.toBeInstanceOf(PlanViewError);
+  });
+
   it('supports plan dumps wrapped in frontmatter or markdown sections and preserves opaque spans', async () => {
     const wrapped = `---\nquery: q1\n---\n## Run 1\n${SINGLE_NODE_DUMP}\n`;
     expect(planSections(wrapped).some((section) => isPlanDump(section.text))).toBe(true);
