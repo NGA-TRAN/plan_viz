@@ -2,7 +2,7 @@ import { ExecutionPlanParser } from './execution-plan.parser';
 import { ParserConfig } from '../types/execution-plan.types';
 import { PlanDocument, PlanSection } from '../types/plan-document.types';
 import { DistributedPlanParser } from './distributed-plan.parser';
-import { decodePlanDumpToTextSync, isPlanDump } from './plan-dump';
+import { getRegisteredPlanDumpDecoder, isPlanDump } from './plan-dump-registry';
 
 /** Snapshot envelopes are metadata, not operators. Keep every plan section addressable. */
 export function planSections(input: string): PlanSection[] {
@@ -34,7 +34,7 @@ export class PlanDocumentParser {
     }
     const selected = sections[(section ?? 1) - 1];
     if (!Number.isInteger(section ?? 1) || !selected) throw new Error('Invalid plan section: ' + section);
-    const sectionText = isPlanDump(selected.text) ? decodePlanDumpToTextSync(selected.text) : selected.text;
+    const sectionText = isPlanDump(selected.text) ? getRegisteredPlanDumpDecoder().decodeToTextSync(selected.text) : selected.text;
     const parser = new ExecutionPlanParser(this.config);
     const normalized = parser.extractPhysicalPlanFromExplain(sectionText) ?? sectionText;
     // Some snapshots append a query-result table after the complete physical plan.

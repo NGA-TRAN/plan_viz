@@ -1,5 +1,5 @@
 import { CapturedInput, DeclaredProvenance, RawField, SectionDescriptor, SourceSpan, VariantDescriptor } from '../types/plan-view.types';
-import { decodePlanDumpToText, isPlanDump } from '../parsers/plan-dump';
+import { getRegisteredPlanDumpDecoder, isPlanDump } from '../parsers/plan-dump-registry';
 import { PlanViewError } from './errors';
 import { fieldTokens, metricTokens } from './fields';
 
@@ -131,7 +131,7 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
       if (isPlanDump(plainText)) {
         let decodedText: string;
         try {
-          decodedText = await decodePlanDumpToText(plainText);
+          decodedText = await getRegisteredPlanDumpDecoder().decodeToText(plainText);
         } catch (error) {
           throw new PlanViewError('INVALID_PLAN', error instanceof Error ? error.message : 'Invalid plan dump.');
         }

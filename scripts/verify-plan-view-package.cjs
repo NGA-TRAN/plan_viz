@@ -145,8 +145,10 @@ if (false) {
       scene.elements.some(label => label.type === 'text' && label.text.startsWith('DataSourceExec') && label.containerId === element.id)),
     kind + ': Spectrum CLI did not color the hottest source operator');
   }
-  await require('esbuild').build({ stdin: { contents: 'import * as api from "plan-viz"; globalThis.planViz = api;',
-    resolveDir: consumer }, bundle: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent' });
+  const defaultBrowser = await require('esbuild').build({ stdin: { contents: 'import * as api from "plan-viz"; globalThis.planViz = api;',
+    resolveDir: consumer }, bundle: true, minify: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent' });
+  assert(defaultBrowser.outputFiles[0].contents.length < 230 * 1024,
+    'Default browser bundle unexpectedly grew (plan-dump should stay opt-in): ' + defaultBrowser.outputFiles[0].contents.length);
   const report = { directory, packageVersion: archive.version, fileCount: files.length,
     packagedDocs: true, packagedSamples: true, sampleDefaultParity: true, sampleMetricProfiles: true,
     guideTypecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,

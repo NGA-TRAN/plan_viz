@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Command } from 'commander';
 import { ConverterConfig } from './services/converter.service';
+import { planSections } from './parsers/plan-document.parser';
+import { isPlanDump } from './parsers/plan-dump-registry';
 import { analyzePlan, convertPlanView, inspectPlan } from './services/plan-view.service';
 import { getPlanViewCapabilities } from './analysis/metrics/catalog';
 import { MetricViewOptions, PlanViewOptions } from './types/plan-view.types';
@@ -63,6 +65,10 @@ export async function runPlanViewCli(program: Command, options: ViewCliOptions, 
       metrics: metricOptions(options), structure: options.structure,
       interpretation: { operatorProfile: options.operatorProfile, metricProfile: options.metricProfile, exportProfile: options.exportProfile } };
     const text = fs.readFileSync(options.input ? path.resolve(options.input) : 0, 'utf8');
+    if (planSections(text).some((section) => isPlanDump(section.text))) {
+      const { initPlanDumpDecoder } = await import('./plan-dump');
+      await initPlanDumpDecoder();
+    }
     if (options.inspect) payload = await inspectPlan(text, request);
     else if (options.analyze) payload = await analyzePlan(text, request);
     else {

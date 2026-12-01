@@ -1,10 +1,12 @@
 import { create } from '@bufbuild/protobuf';
 import {
-  decodePlanDump,
   decodePlanDumpToText,
-  formatPlanDumpAsAscii,
   initPlanDumpDecoder,
   isPlanDump,
+} from '../../../plan-dump';
+import {
+  decodePlanDump,
+  formatPlanDumpAsAscii,
 } from '../index';
 import { decodeBase64 } from '../base64';
 import { getPlanDumpDictionaryBytes } from '../plan-dump-dict';

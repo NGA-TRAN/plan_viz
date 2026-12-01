@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ConverterService } from './services/converter.service';
 import { planSections } from './parsers/plan-document.parser';
-import { initPlanDumpDecoder, isPlanDump } from './parsers/plan-dump';
+import { isPlanDump } from './parsers/plan-dump-registry';
 import { hasViewOptions, runPlanViewCli, ViewCliOptions } from './plan-view-cli';
 import { getPlanViewCapabilities } from './analysis/metrics/catalog';
 
@@ -106,8 +106,8 @@ program
 
       // Convert
       if (planSections(planText).some((section) => isPlanDump(section.text))) {
-        // The plan dumps are zstd compressed, and the zstd decompressor is a WASM library that
-        // needs to be loaded asynchronously once at the beginning of the program.
+        // Dynamically load opt-in plan-dump support and initialize the WASM zstd decoder.
+        const { initPlanDumpDecoder } = await import('./plan-dump');
         await initPlanDumpDecoder();
       }
       const result = new ConverterService(config).convertDetailed(planText);

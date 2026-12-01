@@ -58,6 +58,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./plan-dump": {
+      "types": "./dist/plan-dump.d.ts",
+      "default": "./dist/plan-dump.js"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
