@@ -1,4 +1,5 @@
 import { CapturedInput, DeclaredProvenance, RawField, SectionDescriptor, SourceSpan, VariantDescriptor } from '../types/plan-view.types';
+import { getRegisteredPlanDumpDecoder, isPlanDump } from '../parsers/plan-dump-registry';
 import { PlanViewError } from './errors';
 import { fieldTokens, metricTokens } from './fields';
 
@@ -50,6 +51,9 @@ export function originalSpans(variant: VariantDescriptor, span: SourceSpan): Sou
     const end = Math.min(span.end, m.normalized.end);
     if (end <= start) return [];
     const original = m.original[0];
+    if (m.opaque) {
+      return [{ start: original.start, end: original.end }];
+    }
     return [{ start: original.start + start - m.normalized.start, end: original.start + end - m.normalized.start }];
   });
 }
@@ -123,7 +127,26 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
       const resultTable = plain.findIndex((l) => /^\+[-+]+\+$/.test(l.text));
       if (resultTable > 0) plain.splice(resultTable);
       while (plain.length && !plain.at(-1)!.text.trim()) plain.pop();
-      variants.push(makeVariant('v1', 'Physical plan', 'physical', plain));
+      const plainText = plain.map((l) => l.text).join('\n');
+      if (isPlanDump(plainText)) {
+        const dumpSpan: SourceSpan = { start: plain[0].start, end: plain.at(-1)!.end };
+        // Defer decoding until section selection so an invalid dump in an unselected
+        // section never blocks inspecting or selecting another valid section.
+        variants.push({
+          id: 'v1',
+          label: 'Plan dump',
+          kind: 'physical',
+          spans: [dumpSpan],
+          normalizedText: plainText,
+          sourceMap: [{
+            normalized: { start: 0, end: plainText.length },
+            original: [dumpSpan],
+            opaque: true,
+          }],
+        });
+      } else {
+        variants.push(makeVariant('v1', 'Physical plan', 'physical', plain));
+      }
     }
     sections.push({ id, number: sections.length + 1, title, spans: pending.map(({ start, end }) => ({ start, end })), variants });
     pending = [];
@@ -136,6 +159,7 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
   flush();
   for (const section of sections) {
     for (const variant of section.variants) {
+      if (variant.label === 'Plan dump' && isPlanDump(variant.normalizedText)) continue;
       let stageId: string | null = null;
       for (const line of sourceLines(variant.normalizedText)) {
         const header = line.text.match(/^\s*┌─+\s*(Distributed\w*Exec|Stage\s+(\d+))/);
@@ -148,4 +172,64 @@ export async function captureInput(text: string, provenance?: DeclaredProvenance
     }
   }
   return { id: 'sha256:' + contentHash, contentHash, parserSchemaVersion: 1, originalText: text, sections, rawFields, callerProvenance: provenance ?? null };
+}
+
+/**
+ * Decodes a selected `'Plan dump'` variant and captures its raw fields (including
+ * per-metric relative accuracy bounds from lossy DDSketch buckets).
+ */
+export async function decodeCapturedPlanDumpVariant(
+  input: CapturedInput,
+  section: SectionDescriptor,
+  variant: VariantDescriptor
+): Promise<{ input: CapturedInput; variant: VariantDescriptor }> {
+  let decoded: { text: string; metricAccuracyByLine: ReadonlyMap<number, ReadonlyMap<string, number>> };
+  try {
+    decoded = await getRegisteredPlanDumpDecoder().decode(variant.normalizedText);
+  } catch (error) {
+    throw new PlanViewError('INVALID_PLAN', error instanceof Error ? error.message : 'Invalid plan dump.');
+  }
+  const dumpSpan = variant.spans[0];
+  const decodedLines = sourceLines(decoded.text);
+  const decodedVariant: VariantDescriptor = {
+    ...variant,
+    normalizedText: decoded.text,
+    sourceMap: decodedLines.map((line) => ({
+      normalized: { start: line.start, end: line.end },
+      original: [dumpSpan],
+      opaque: true,
+    })),
+  };
+  const extraFields: RawField[] = [];
+  let nextId = input.rawFields.length + 1;
+  let stageId: string | null = null;
+  for (let lineIdx = 0; lineIdx < decodedLines.length; lineIdx++) {
+    const line = decodedLines[lineIdx];
+    const header = line.text.match(/^\s*┌─+\s*(Distributed\w*Exec|Stage\s+(\d+))/);
+    if (header) stageId = header[2] ?? 'head';
+    const lineAccuracies = decoded.metricAccuracyByLine.get(lineIdx);
+    const ordinary = fieldTokens(line.text, line.start);
+    const metrics = metricTokens(line.text, line.start);
+    for (const token of [...ordinary, ...metrics]) {
+      const accuracy = metrics.includes(token) ? lineAccuracies?.get(token.name) : undefined;
+      extraFields.push({
+        id: 'raw-' + nextId++,
+        sectionId: section.id,
+        variantId: decodedVariant.id,
+        sourceId: null,
+        stageId,
+        name: token.name,
+        rawValue: token.rawValue,
+        spans: [dumpSpan],
+        ...(accuracy && accuracy > 0 ? { relativeAccuracy: accuracy } : {}),
+      });
+    }
+  }
+  const updatedSections = input.sections.map((s) =>
+    s.id === section.id ? { ...s, variants: s.variants.map((v) => (v.id === variant.id ? decodedVariant : v)) } : s
+  );
+  return {
+    input: { ...input, sections: updatedSections, rawFields: [...input.rawFields, ...extraFields] },
+    variant: decodedVariant,
+  };
 }

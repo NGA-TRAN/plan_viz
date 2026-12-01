@@ -156,10 +156,12 @@ See [the API and CLI guide](PLAN_VIEWS.md) for the public contract and limitatio
   detailed visual review remains necessary for large drawings.
 - Jest enforces 80% global coverage for statements, branches, functions, and lines.
 - `tsconfig.build.json` excludes tests and test helpers from `dist/`. Browser
-  export/editing dependencies are development-only; Commander is the runtime
-dependency. The npm package includes `dist`, README, LICENSE, CHANGELOG, the
-plan-view and app integration guides, and the reusable `samples/` inputs alongside
-package metadata.
+  export/editing dependencies are development-only. The default entry point uses
+  only `commander` (for the CLI); the opt-in `plan-viz/plan-dump` entry point
+  uses `@bufbuild/protobuf` and `@bokuweb/zstd-wasm` to decode DataFusion
+  Distributed plan dumps. The npm package includes `dist`, README, LICENSE,
+  CHANGELOG, the plan-view and app integration guides, and the reusable
+  `samples/` inputs alongside package metadata.
 
 Large plans can expand into many task trees and network pairs. Representative
 views reduce visible elements, but parsing and analysis still process task

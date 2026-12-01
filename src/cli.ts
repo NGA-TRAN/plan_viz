@@ -4,6 +4,8 @@ import { Command } from 'commander';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ConverterService } from './services/converter.service';
+import { planSections } from './parsers/plan-document.parser';
+import { isPlanDump } from './parsers/plan-dump-registry';
 import { hasViewOptions, runPlanViewCli, ViewCliOptions } from './plan-view-cli';
 import { getPlanViewCapabilities } from './analysis/metrics/catalog';
 
@@ -103,6 +105,13 @@ program
       }
 
       // Convert
+      const sections = planSections(planText);
+      const selectedSection = sections[(options.section ?? 1) - 1];
+      if (selectedSection && isPlanDump(selectedSection.text)) {
+        // Dynamically load opt-in plan-dump support and initialize the WASM zstd decoder.
+        const { initPlanDumpDecoder } = await import('./plan-dump');
+        await initPlanDumpDecoder();
+      }
       const result = new ConverterService(config).convertDetailed(planText);
       for (const diagnostic of result.diagnostics) console.error(diagnostic.code + ': ' + diagnostic.message);
       const excalidrawData = result.scene;

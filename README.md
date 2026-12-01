@@ -20,7 +20,7 @@ structural explanations can be enabled independently.
 
 | Feature | What it provides |
 | --- | --- |
-| Current plan | Single-node, distributed and custom-operator visualization with the existing default drawing |
+| Current plan | Single-node, distributed, custom-operator and DataFusion Distributed plan-dump visualization with the existing default drawing |
 | Metric labels | Reported compute time, rows, batches, bytes and supported memory/spill metrics |
 | Heatmaps | Orange, Blue, Purple or Spectrum coloring of comparable measurements, with rankings and a legend |
 | Structural explanations | Evidence-backed explanations of waiting, retained state, aggregation and data layout |
@@ -33,8 +33,11 @@ through the CLI and synchronous library API.
 
 Missing measurements remain **Not reported**; they never become zero. All
 heatmap palettes use white for measured zero. Numeric interpretation of some metrics
-requires an explicitly selected producer profile. See the
-[plan-view API and CLI guide](docs/PLAN_VIEWS.md) for supported fields and assumptions.
+requires an explicitly selected producer profile. For `datafusion-distributed`
+compressed plan dumps (base64 + zstd + protobuf), the CLI loads them
+automatically and library consumers opt in via `plan-viz/plan-dump`. See the
+[plan-view API and CLI guide](docs/PLAN_VIEWS.md) and [API reference](docs/API.md)
+for supported fields and assumptions.
 
 ## Single-node plans
 

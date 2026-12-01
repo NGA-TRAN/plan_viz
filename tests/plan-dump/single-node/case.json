@@ -1,0 +1,12 @@
+{
+  "views": {
+    "default": {},
+    "spectrum": {
+      "metrics": {
+        "display": "heatmap",
+        "metric": "elapsed_compute",
+        "palette": "spectrum"
+      }
+    }
+  }
+}

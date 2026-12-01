@@ -60,6 +60,8 @@ export function indexPlan(input: CapturedInput, selection: SelectedPlan, variant
     }
   }
   const rawFields: RawField[] = input.rawFields.map((field) => ({ ...field }));
+  const variantFields = rawFields.filter((f) => f.sectionId === selection.sectionId && f.variantId === selection.variantId);
+  let fieldCursor = 0;
   const tokens: IndexedToken[] = [];
   const evidence: EvidenceRecord[] = [];
   let stageId: string | null = null;
@@ -70,9 +72,10 @@ export function indexPlan(input: CapturedInput, selection: SelectedPlan, variant
     const ordinary = fieldTokens(line.text, line.start);
     const metrics = metricTokens(line.text, line.start);
     for (const token of [...ordinary, ...metrics]) {
-      const spans = originalSpans(variant, token.span);
-      const field = rawFields.find((f) => f.sectionId === selection.sectionId && f.variantId === selection.variantId && f.name === token.name &&
-        f.spans[0]?.start === spans[0]?.start && f.spans.at(-1)?.end === spans.at(-1)?.end)!;
+      const field = variantFields[fieldCursor++];
+      if (!field || field.name !== token.name) {
+        throw new Error(`Captured field mismatch for token "${token.name}"`);
+      }
       field.sourceId = source?.id ?? null;
       field.stageId = stageId;
       if (metrics.includes(token)) tokens.push({ token, source, stageId, field });

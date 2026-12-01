@@ -14,6 +14,7 @@ behavior. Add the newest review first.
 | Next work                | Optional metrics/structural views and reusable samples merged through [PR #83](https://github.com/NGA-TRAN/plan_viz/pull/83). Use the packaged integration guide for viewer adoption; newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
 | Next comparison baseline | DataFusion stable 55.2.0, main `60e3d5c40487f600f6a7aa0a9f0b042d63930b8f`; Distributed stable v4.0.0, main `a976e71dbc25c1278ea7553917b409e03bf001cf` |
 | Audited support          | Existing catalog and Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained                    |
+| Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
 

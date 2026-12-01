@@ -10,6 +10,7 @@ module.exports = {
     '!src/**/*.spec.ts',
     '!src/**/__tests__/**',
     '!src/cli.ts',
+    '!src/parsers/plan-dump/zstd-loader.browser.ts',
   ],
   coverageThreshold: {
     global: {

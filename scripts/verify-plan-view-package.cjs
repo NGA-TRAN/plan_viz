@@ -24,8 +24,14 @@ function run(command, args, cwd = root) {
   const installed = path.join(consumer, 'node_modules', 'plan-viz');
   fs.mkdirSync(installed, { recursive: true });
   run('tar', ['-xzf', path.join(directory, archive.filename), '--strip-components=1', '-C', installed]);
-  // Reuse the already installed runtime dependency; no network or dependency upgrade.
-  fs.symlinkSync(path.join(root, 'node_modules', 'commander'), path.join(consumer, 'node_modules', 'commander'), 'dir');
+  // Reuse the already installed runtime dependencies; no network or dependency upgrade.
+  for (const dep of Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies || {})) {
+    const scope = dep.startsWith('@') ? dep.split('/')[0] : dep;
+    const target = path.join(consumer, 'node_modules', scope);
+    if (!fs.existsSync(target)) {
+      fs.symlinkSync(path.join(root, 'node_modules', scope), target, 'dir');
+    }
+  }
 
   const guide = fs.readFileSync(path.join(installed, 'docs/PLAN_VISUALIZER_INTEGRATION.md'), 'utf8');
   const example = guide.match(/```ts\n([\s\S]*?)\n```/);
@@ -47,6 +53,14 @@ if (false) {
   run(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'ES2022',
     '--module', 'Node16', '--moduleResolution', 'Node16', '--lib', 'ES2022,DOM',
     '--typeRoots', path.join(root, 'node_modules/@types'), '--types', 'node', 'consumer.ts'], consumer);
+  // Node10 resolution ignores `exports`, so subpath declarations must also resolve without it.
+  fs.writeFileSync(path.join(consumer, 'node10-consumer.ts'), `import { convertPlanToExcalidraw } from 'plan-viz';
+import { decodePlanDumpToText, initPlanDumpDecoder, isPlanDump } from 'plan-viz/plan-dump';
+export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpDecoder, isPlanDump];
+`);
+  run(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'ES2022',
+    '--module', 'CommonJS', '--moduleResolution', 'Node10', '--lib', 'ES2022,DOM',
+    '--typeRoots', path.join(root, 'node_modules/@types'), '--types', 'node', 'node10-consumer.ts'], consumer);
 
   run(process.execPath, ['-e', `
     const assert = require('node:assert/strict');
@@ -139,12 +153,57 @@ if (false) {
       scene.elements.some(label => label.type === 'text' && label.text.startsWith('DataSourceExec') && label.containerId === element.id)),
     kind + ': Spectrum CLI did not color the hottest source operator');
   }
-  await require('esbuild').build({ stdin: { contents: 'import * as api from "plan-viz"; globalThis.planViz = api;',
-    resolveDir: consumer }, bundle: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent' });
+  const defaultBrowser = await require('esbuild').build({ stdin: { contents: 'import * as api from "plan-viz"; globalThis.planViz = api;',
+    resolveDir: consumer }, bundle: true, minify: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent' });
+  assert(defaultBrowser.outputFiles[0].contents.length < 230 * 1024,
+    'Default browser bundle unexpectedly grew (plan-dump should stay opt-in): ' + defaultBrowser.outputFiles[0].contents.length);
+
+  // Verify the opt-in `plan-viz/plan-dump` browser IIFE bundle initializes, rejects cleanly on
+  // missing/404 WASM, retries with hosted `zstd.wasm`, and decodes a plan dump at runtime.
+  const dumpBrowser = await require('esbuild').build({
+    stdin: { contents: 'import * as api from "plan-viz"; import * as pd from "plan-viz/plan-dump"; globalThis.planViz = api; globalThis.planDump = pd;',
+      resolveDir: consumer },
+    bundle: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent',
+  });
+  const http = require('node:http');
+  const vm = require('node:vm');
+  const wasmBytes = fs.readFileSync(path.join(installed, 'dist/parsers/plan-dump/zstd.wasm'));
+  const sampleDump = fs.readFileSync(path.join(root, 'tests/plan-dump/single-node/input.dump'), 'utf8').trim();
+  const wasmServer = http.createServer((req, res) => {
+    if (req.url === '/zstd.wasm') {
+      res.writeHead(200, { 'content-type': 'application/wasm' });
+      res.end(wasmBytes);
+    } else {
+      res.writeHead(404);
+      res.end('Not found');
+    }
+  });
+  await new Promise(resolve => wasmServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const baseUrl = 'http://127.0.0.1:' + wasmServer.address().port;
+    const sandbox = {
+      console, fetch, URL, WebAssembly, atob, TextDecoder, TextEncoder,
+      Uint8Array, Int8Array, Int16Array, Int32Array, Uint16Array, Uint32Array, Float64Array, DataView, ArrayBuffer,
+      Map, Set, Promise, Error, TypeError, RangeError, BigInt, Number, Math, JSON, Object, Array, RegExp, String,
+      setTimeout, clearTimeout,
+    };
+    sandbox.globalThis = sandbox;
+    sandbox.self = sandbox;
+    vm.runInNewContext(dumpBrowser.outputFiles[0].text, sandbox);
+    await assert.rejects(() => sandbox.planDump.initPlanDumpDecoder(), /pass the hosted zstd\.wasm URL/);
+    await assert.rejects(() => sandbox.planDump.initPlanDumpDecoder(baseUrl + '/missing.wasm'), /HTTP 404/);
+    await sandbox.planDump.initPlanDumpDecoder(baseUrl + '/zstd.wasm');
+    const decodedText = await sandbox.planDump.decodePlanDumpToText(sampleDump);
+    assert(decodedText.includes('ProjectionExec:'), 'Browser bundle failed to decode plan dump');
+    const dumpScene = sandbox.planViz.convertPlanToExcalidraw(sampleDump);
+    assert(dumpScene.elements.length > 0, 'Browser bundle failed to convert decoded plan dump');
+  } finally {
+    wasmServer.close();
+  }
   const report = { directory, packageVersion: archive.version, fileCount: files.length,
     packagedDocs: true, packagedSamples: true, sampleDefaultParity: true, sampleMetricProfiles: true,
-    guideTypecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,
-    whiteZeroPalettes: true, operatorFills: true, browserBundle: true };
+    guideTypecheck: true, node10Typecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,
+    whiteZeroPalettes: true, operatorFills: true, browserBundle: true, planDumpBrowserRuntime: true };
   fs.writeFileSync(path.join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
 })().catch(error => { console.error('Package check failed; artifacts: ' + directory, error); process.exitCode = 1; });

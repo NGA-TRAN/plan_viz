@@ -66,6 +66,12 @@ describe('partition counts inferred from consumers', () => {
     expect(counts('FeedSourceExec: output_partitions=3', 2)).toEqual([3]);
     expect(counts('CoalescePartitionsExec\n  FeedSourceExec', 2)).toEqual([undefined, 1]);
   });
+  test('elided file_groups form establishes source partition counts only when braced', () => {
+    expect(counts('DataSourceExec: file_groups={3 groups}')).toEqual([3]);
+    expect(counts('DataSourceExec: file_groups={1 group}')).toEqual([1]);
+    expect(counts('DataSourceExec: file_groups={groups}')).toEqual([undefined]);
+    expect(counts('DataSourceExec: file_groups=3 groups')).toEqual([undefined]);
+  });
   test.each(['unknown', '-1', '1.5', '9007199254740992'])('rejects invalid input count %s', (value) => {
     expect(counts('RepartitionExec: partitioning=RoundRobinBatch(8), input_partitions=' + value + '\n  FeedSourceExec'))
       .toEqual([undefined, 8]);

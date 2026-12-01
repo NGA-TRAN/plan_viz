@@ -1,0 +1,17 @@
+{
+  "views": {
+    "default": {},
+    "spectrum": {
+      "interpretation": {
+        "metricProfile": "datafusion-7865139",
+        "exportProfile": "distributed-b32ee66",
+        "operatorProfile": "datafusion-physical-7865139"
+      },
+      "metrics": {
+        "display": "heatmap",
+        "metric": "output_rows",
+        "palette": "spectrum"
+      }
+    }
+  }
+}
