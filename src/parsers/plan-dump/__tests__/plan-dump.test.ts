@@ -245,6 +245,7 @@ describe('plan-dump end-to-end loading in plan-viz', () => {
     );
     expect(() => convertPlanToExcalidraw('KLUv/AAAA')).toThrow();
     await expect(inspectPlan('KLUv/AAAA')).rejects.toBeInstanceOf(PlanViewError);
+    await expect(decodePlanDump(SINGLE_NODE_DUMP.slice(0, -8))).rejects.toThrow('truncated or corrupted');
     await expect(initPlanDumpDecoder('/nonexistent/zstd.wasm')).rejects.toThrow('already initialized');
   });
 

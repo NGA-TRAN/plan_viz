@@ -91,16 +91,35 @@ function decodeStageNode(proto: StageDump): DecodedStageDump {
   };
 }
 
+function formatZstdError(error: unknown): string {
+  const detail = error instanceof Error ? error.message : String(error);
+  const codeMatch = detail.match(/code\s+(-?\d+)/i);
+  if (codeMatch) {
+    const code = Number(codeMatch[1]);
+    // zstd error -72 is ZSTD_error_srcSize_wrong (typically a truncated dump).
+    if (code === -72) {
+      return `Plan dump appears truncated or corrupted (zstd error ${code})`;
+    }
+    return `Plan dump appears truncated or corrupted (zstd decode error ${code})`;
+  }
+  return `Plan dump appears truncated or corrupted: ${detail}`;
+}
+
 function decodeWithDctx(dctx: number, input: string): DecodedStageDump {
   const compressed = decodeBase64(input);
   let protoBytes: Uint8Array;
   try {
     protoBytes = decompressUsingDict(dctx, compressed, getPlanDumpDictionaryBytes());
   } catch (error) {
-    const detail = error instanceof Error ? error.message : 'zstd decompression failed';
-    throw new Error(`Plan dump is not valid zstd: ${detail}`);
+    throw new Error(formatZstdError(error));
   }
-  const stageProto = fromBinary(StageDumpSchema, protoBytes);
+  let stageProto: StageDump;
+  try {
+    stageProto = fromBinary(StageDumpSchema, protoBytes);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Plan dump appears truncated or corrupted: invalid protobuf (${detail})`);
+  }
   const decoded = decodeStageNode(stageProto);
   if (!decoded.plan) {
     throw new Error('Plan dump does not contain a root execution plan');
