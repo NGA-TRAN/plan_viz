@@ -23,7 +23,11 @@ npm run build
 ```
 
 `npm run build` uses `tsconfig.build.json` to exclude tests and test helpers from
-production output. `npm run clean` removes `dist/` and `coverage/`.
+production output, then runs `scripts/build-plan-dump.cjs` to emit the browser
+zstd loader. `npm run proto:gen` regenerates
+`src/parsers/plan-dump/generated/metrics_pb.ts` from
+`src/parsers/plan-dump/metrics.proto` and requires `protoc` on `PATH`.
+`npm run clean` removes `dist/` and `coverage/`.
 
 ## Development checks
 
@@ -72,7 +76,7 @@ Before delivering optional-view API changes, run
 archive, verifies the included app guides, typechecks the guide's example against
 installed declarations, and checks CommonJS/ESM APIs, both packaged sample plans,
 CLI conversion and browser bundling.
-It reuses the installed runtime dependency and does not publish or fetch packages.
+It reuses the installed runtime dependencies and does not publish or fetch packages.
 
 Generate one expected drawing after building:
 

@@ -11,6 +11,26 @@ synchronous APIs below keep their default rendering and return shapes.
 The [plan_visualizer integration guide](PLAN_VISUALIZER_INTEGRATION.md) provides
 the application upgrade sequence, typed examples and acceptance checks.
 
+## `plan-viz/plan-dump` (opt-in plan-dump support)
+
+To keep the default `plan-viz` bundle small, support for `datafusion-distributed`
+compressed plan dumps (base64 + zstd with `plan_dump.zdict` + protobuf) lives in
+the opt-in `plan-viz/plan-dump` entry point. Importing it registers the decoder
+with `PlanDocumentParser`, `convertPlanToExcalidraw`, `inspectPlan`,
+`analyzePlan`, and `convertPlanView`.
+
+- `isPlanDump(input: string): boolean` — Returns `true` when `input` looks like a
+  base64-encoded Zstandard plan dump (`KLUv/...`).
+- `initPlanDumpDecoder(wasmPath?: string): Promise<void>` — Initializes the WASM
+  zstd decoder once. Required before passing a plan dump to synchronous APIs
+  (`convertPlanToExcalidraw`, `PlanDocumentParser.parse`, `decodePlanDumpToTextSync`);
+  async APIs (`inspectPlan`, `analyzePlan`, `convertPlanView`, `decodePlanDumpToText`)
+  and the CLI call it automatically.
+- `decodePlanDumpToText(input: string): Promise<string>` — Decodes a plan dump
+  to `display_plan_ascii` text with decompressed metrics.
+- `decodePlanDumpToTextSync(input: string): string` — Synchronous variant of
+  `decodePlanDumpToText` (requires `await initPlanDumpDecoder()` first).
+
 ## `convertPlanToExcalidraw(plan: string, config?: ConverterConfig): ExcalidrawData`
 
 Converts a single or distributed physical plan into Excalidraw-compatible JSON. This convenience function returns the scene; use `ConverterService.convertDetailed()` to inspect the selected document and diagnostics.

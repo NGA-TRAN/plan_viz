@@ -9,6 +9,14 @@ For a step-by-step application integration and acceptance checklist, start with
 [the plan_visualizer integration guide](PLAN_VISUALIZER_INTEGRATION.md). Both
 guides ship in the npm package alongside the public TypeScript declarations.
 
+## Plan dumps (`datafusion-distributed`)
+
+When `plan-viz/plan-dump` is imported (or via the CLI), compressed
+`datafusion-distributed` plan dumps are captured as a physical variant labeled
+`"Plan dump"`. Because a decoded dump expands from a single compressed base64
+string, each `sourceMap` entry sets `opaque: true` and maps back to the full
+dump span rather than 1:1 character offsets.
+
 ## Library and app integration
 
 ```ts

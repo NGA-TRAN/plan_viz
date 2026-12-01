@@ -15,12 +15,12 @@ declarations. Import runtime functions and types from `plan-viz`.
    its re-exported declarations. Check `getPlanViewCapabilities().schemaVersion`
    and the exported functions. This API uses schema version `1`.
 3. Keep **Current plan** as the app's initial display. Existing callers of
-   `convertPlanToExcalidraw` can keep that synchronous API (if passing a
-   `datafusion-distributed` base64/zstd plan dump to synchronous APIs such as
-   `convertPlanToExcalidraw` or `PlanDocumentParser.parse`, `await initPlanDumpDecoder()`
-   once beforehand to initialize the WASM zstd decoder). Callers using the new
+   `convertPlanToExcalidraw` can keep that synchronous API (if opting into
+   `datafusion-distributed` base64/zstd plan dumps via `plan-viz/plan-dump`,
+   `await initPlanDumpDecoder()` once beforehand for synchronous APIs such as
+   `convertPlanToExcalidraw` or `PlanDocumentParser.parse`). Callers using the new
    API must `await convertPlanView`; its scene is `result.scene`, and plan dumps
-   are initialized automatically.
+   are initialized automatically once `plan-viz/plan-dump` is imported.
 4. Preserve the app's existing parser, generator and distributed-worker settings.
    Both optional features off must produce the same ordinary drawing for the
    same selected input and configuration.
