@@ -92,6 +92,11 @@ export function collectObservations(indexed: IndexedPlan, scopeId: string, optio
   return { observations, evidence };
 }
 
+/** Labels that separate comparison cohorts; task keys identify instances within one cohort. */
+function cohortLabels(observation: MetricObservation): MetricObservation['labels'] {
+  return observation.labels.filter((l) => l.name !== 'stage_task');
+}
+
 export function discoverMetrics(observations: readonly MetricObservation[], index: SourceIndex): MetricAvailability[] {
   const names = [...new Set([...definitions.map((d) => d.name), ...observations.map((o) => o.metric)])];
   return names.map((name) => {
@@ -102,15 +107,19 @@ export function discoverMetrics(observations: readonly MetricObservation[], inde
       if (observation.status !== 'typed' || !observation.value) continue;
       const key = JSON.stringify([observation.value.unit, observation.interpretation, observation.owner.kind,
         observation.producerReduction.state === 'known' ? observation.producerReduction.value : observation.producerReduction.state,
-        observation.completeness, observation.window, observation.attempt, observation.labels.filter((l) => l.name !== 'stage_task')]);
+        observation.completeness, observation.window, observation.attempt, cohortLabels(observation)]);
       const group = cohortGroups.get(key) ?? []; group.push(observation); cohortGroups.set(key, group);
     }
-    const cohorts: CohortDescriptor[] = [...cohortGroups.values()].map((group, i) => ({
-      id: name + ':c' + (i + 1), label: name + ' / ' + group[0].owner.kind + ' / ' + group[0].interpretation,
-      unit: group[0].value!.unit, definitionId: name + ':' + group[0].interpretation,
-      scopeDescription: group[0].owner.kind === 'instance' ? 'Reported per-task observations under the assumed exporter.' : 'Reported values in the selected variant; no exclusive work or synchronized peak inference.',
-      interpretation: group[0].interpretation, observationIds: group.map((o) => o.id), completeness: group[0].completeness,
-    }));
+    const cohorts: CohortDescriptor[] = [...cohortGroups.values()].map((group, i) => {
+      const labels = cohortLabels(group[0]);
+      const metric = labels.length ? name + '{' + labels.map((l) => l.name + '=' + l.rawValue).join(', ') + '}' : name;
+      return {
+        id: name + ':c' + (i + 1), label: metric + ' / ' + group[0].owner.kind + ' / ' + group[0].interpretation,
+        unit: group[0].value!.unit, definitionId: name + ':' + group[0].interpretation,
+        scopeDescription: group[0].owner.kind === 'instance' ? 'Reported per-task observations under the assumed exporter.' : 'Reported values in the selected variant; no exclusive work or synchronized peak inference.',
+        interpretation: group[0].interpretation, observationIds: group.map((o) => o.id), completeness: group[0].completeness,
+      };
+    });
     const presentSources = new Set(found.flatMap((o) => 'sourceId' in o.owner && o.owner.sourceId ? [o.owner.sourceId] : []));
     return { name, label: definition?.label ?? name, definitionStatus: definition ? 'supported' : 'raw-only',
       placement: definition?.placement ?? (found.some((o) => o.owner.kind === 'query') ? 'query-summary' : found.some((o) => o.owner.kind === 'operator' || o.owner.kind === 'instance') ? 'operator' : 'unresolved'),

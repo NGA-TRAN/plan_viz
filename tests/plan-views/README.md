@@ -2,7 +2,9 @@
 
 Each case contains saved physical EXPLAIN text in `input.sql`, a `case.json` map
 of view names to API options, and `expected/<view>.excalidraw`. These are synthetic
-inputs, not executable SQL and not copies of private plans.
+inputs, not executable SQL and not copies of private plans. `partitions` reduces
+public datafusion-cli 50.1 `EXPLAIN ANALYZE VERBOSE` output for a `range()` query
+to its partition-labeled `output_rows` values.
 
 `QueryMetricsExec` is a synthetic, neutral wrapper carrying query-metric fields.
 It exercises generic operator rendering; it does not claim an upstream operator
@@ -11,6 +13,7 @@ explicit metric profile and does not depend on a vendor-specific wrapper name.
 
 Every case has a default expected scene. Optional expectations cover labels,
 four palettes, white exact-zero fills, missing values, conflicts, raw fields,
+cohorts separated by a metric label,
 structural/combined views, task-map ownership, a hidden maximum, and a scalar that
 must not be copied onto task boxes. Profiles in manifests are explicit assumptions.
 
