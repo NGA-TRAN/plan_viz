@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-01
+
 ### Added
 - Add opt-in `plan-viz/plan-dump` entry point for loading `datafusion-distributed` plan dumps (base64 + zstd with `plan_dump.zdict` + protobuf `StageDump` with DDSketch-compressed metrics) across the CLI, `convertPlanToExcalidraw`, `PlanDocumentParser`, and optional plan-view APIs (`inspectPlan`, `analyzePlan`, `convertPlanView`), without increasing the default `plan-viz` bundle size.
 - Export `isPlanDump`, `initPlanDumpDecoder`, `decodePlanDumpToText`, and `decodePlanDumpToTextSync` from `plan-viz/plan-dump`; TypeScript projects using `node10` module resolution resolve its declarations through `typesVersions`.

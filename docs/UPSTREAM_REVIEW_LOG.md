@@ -9,14 +9,49 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | [2026-11-12 release compatibility check](upstream-reviews/2026-11-12.md), complete within its stated incremental scope |
+| Latest review            | [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md), complete within its stated incremental scope |
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4` |
-| Next work                | Optional metrics/structural views and reusable samples merged through [PR #83](https://github.com/NGA-TRAN/plan_viz/pull/83). Use the packaged integration guide for viewer adoption; newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
-| Next comparison baseline | DataFusion stable 55.2.0, main `60e3d5c40487f600f6a7aa0a9f0b042d63930b8f`; Distributed stable v4.0.0, main `a976e71dbc25c1278ea7553917b409e03bf001cf` |
+| Next work                | R8: DataFusion 56 `group_clustering_mode` aggregates lose the pipeline label in default diagrams; correcting it needs approved previews. R9 (new DataFusion 56 operators) and R10 (upstream `dfd plan` text) are deferred/investigate items; newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
+| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `5184bdd738d285582893b42f90756ae1f245903d`; Distributed release v5.0.0 and tag v6.0.0, main `f95c64b80e0f41fa1fd66bafea3c3ee80b193255` |
 | Audited support          | Existing catalog and Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained                    |
-| Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. |
+| Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2026-12-01 — plan-dump release compatibility check
+
+**Trigger:** preparation of 0.1.31 with the opt-in plan-dump decoder from
+[PR #88](https://github.com/NGA-TRAN/plan_viz/pull/88), under the
+user-authorized release process.
+
+**Comparison:** DataFusion published 55.3.0 (November 17) and 56.0.0
+(November 22); main advanced 200 commits from `60e3d5c...` to `5184bdd...`,
+beyond the API file limit, so the inventory used local blobless clones.
+Distributed published v5.0.0 (November 23) and tagged v6.0.0 (November 24);
+main advanced 33 commits / 125 paths from `a976e71...` to `f95c64b...`. The
+[detailed source-backed review](upstream-reviews/2026-12-01.md) records exact
+revisions and dispositions.
+
+**Outcome:** no blocker identified at the retained support/profile baselines.
+DataFusion 56 prints `group_clustering_mode` instead of `ordering_mode` on
+`AggregateExec`, so its aggregates no longer receive plan-viz's pipeline label
+(R8). 0.1.30 behaves the same way, and correcting it needs approved previews.
+New DataFusion 56 operators render generically (R9). Upstream `dfd plan` text is
+rejected, while encoded dumps are supported (R10). The vendored plan-dump schema
+and dictionary are unchanged at Distributed main. R1–R7 remain open.
+
+**Validation:** the pinned 20-operator inventory passes. All saved DataFusion
+sqllogictest physical plans convert without failures, diagnostics or scene
+issues at 55.2.0 (1,010), 55.3.0 (1,014), 56.0.0 (1,304) and main (1,466). The
+Distributed corpus shows no regression between `a976e71` and `f95c64b`; its seven
+new failures are all `dfd plan` text. These are saved-text probes: no native
+upstream execution, newer-revision dump or visual acceptance. No rendering
+change or expected scene is adopted by this review.
+
+**Next trigger:** next release, R8 work, relevant format/semantic change, or
+agreed review, starting from the exact main revisions above. Keep the
+Distributed `b32ee66...` audit and recorded profiles unchanged until a scoped
+upgrade.
 
 ## 2026-11-12 — palette-release compatibility check
 
