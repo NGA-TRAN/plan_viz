@@ -9,14 +9,41 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md), complete within its stated incremental scope |
+| Latest review            | 2026-12-02 0.1.32 release check below, incremental on the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing and R10 targeted `dfd plan` error implemented](upstream-reviews/2026-12-01.md#follow-up-status), R8 with approved previews |
 | Next work                | R8 remainder: optional clustered-group wording in structural explanations needs approved previews. R9 (new DataFusion 56 operators) is deferred; newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
-| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `5184bdd738d285582893b42f90756ae1f245903d`; Distributed release v5.0.0 and tag v6.0.0, main `f95c64b80e0f41fa1fd66bafea3c3ee80b193255` |
+| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `0aa2005667d5f529a2eb13bfd4e25151a338d823`; Distributed release v5.0.0 and tag v6.0.0, main `572407dc9e860285979d104e3f95320a3bb55a87` |
 | Audited support          | Existing catalog and Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained                    |
 | Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2026-12-02 — 0.1.32 release check
+
+**Trigger:** preparation of 0.1.32 with the comparison-cohort label, DataFusion
+56 `group_clustering_mode` (R8) and `dfd plan` text (R10) fixes, under the
+user-authorized release process.
+
+**Comparison:** no DataFusion or Distributed release or tag since the
+[2026-12-01 review](upstream-reviews/2026-12-01.md). DataFusion main advanced 14
+commits from `5184bdd...` to `0aa2005...` (December 2, 12:36:06 UTC);
+Distributed main advanced 6 commits from `f95c64b...` to `572407d...`
+(December 2, 09:03:17 UTC). All subjects were inventoried. Patches were inspected
+for the group-clustering memory accounting, partial-sort input ordering,
+sort-pushdown fetch, Iceberg partition skipping and runtime-statistics changes.
+
+**Outcome:** no printed-format, operator or metric-export change. The
+group-clustering commit changes memory accounting only, and the only change to
+Distributed's plan-dump code is an import path. The six physical plans added to
+`sort_pushdown.slt` convert without diagnostics. R8's default drawing and R10
+are implemented; R8's structural wording, R9 and R1–R7 remain open.
+
+**Validation:** subject inventory and patch inspection through the GitHub API,
+plus conversion of the new sqllogictest plans with the release build. No native
+upstream execution, newer-revision dump or visual acceptance.
+
+**Next trigger:** next release, relevant format/semantic change, or agreed
+review, starting from the main revisions above.
 
 ## 2026-12-01 — plan-dump release compatibility check
 
