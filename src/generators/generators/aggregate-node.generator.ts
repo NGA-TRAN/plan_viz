@@ -10,7 +10,10 @@ import { DetailTextBuilder } from '../builders/detail-text.builder';
 /**
  * AggregateExec node generator
  * AggregateExec aggregates data based on gby (group by) and aggr (aggregation) properties
- * Supports ordering_mode=Sorted which changes the operator label and adds a detail line
+ * Supports ordering_mode=Sorted which changes the operator label and adds a detail line.
+ * DataFusion 56 prints group_clustering_mode=Full|Partial([..]) instead. Partial indices still
+ * come from the input ordering, so they limit the output order like PartiallySorted. On main
+ * after 56.0.0 (5184bdd), Full can come from clustering alone, so only the child's order passes.
  */
 export class AggregateNodeGenerator extends BaseNodeGenerator {
   generate(
@@ -21,11 +24,15 @@ export class AggregateNodeGenerator extends BaseNodeGenerator {
     context: GenerationContext
   ): NodeInfo {
     const nodeWidth = NODE_DIMENSIONS.DATASOURCE_WIDTH;
-    // Check if ordering_mode=Sorted is present to determine height
-    const hasOrderingModeSorted = node.properties?.ordering_mode === 'Sorted';
-    const hasPartialOrdering = !!node.properties?.ordering_mode?.startsWith('PartiallySorted(');
-    const hasOrdering = hasOrderingModeSorted || hasPartialOrdering;
-    // Increase height when ordering_mode is present to accommodate the third line
+    const orderingMode = node.properties?.ordering_mode;
+    const clusteringMode = node.properties?.group_clustering_mode;
+    const emitsCompleteGroups = orderingMode === 'Sorted' || clusteringMode === 'Full';
+    const hasPartialOrdering =
+      !!orderingMode?.startsWith('PartiallySorted(') || !!clusteringMode?.startsWith('Partial(');
+    const hasOrdering = emitsCompleteGroups || hasPartialOrdering;
+    const modeKey = orderingMode !== undefined ? 'ordering_mode' : 'group_clustering_mode';
+    const modeLine = modeKey + '=' + (orderingMode ?? clusteringMode);
+    // Increase height when a group mode is printed to accommodate the third line
     const nodeHeight = hasOrdering ? 100 : NODE_DIMENSIONS.DEFAULT_HEIGHT;
 
     // Create rectangle
@@ -42,8 +49,7 @@ export class AggregateNodeGenerator extends BaseNodeGenerator {
     context.elements.push(rect);
 
     // Create operator name text (centered, bold)
-    // If ordering_mode=Sorted is present, change label to "AggregateExec - Pipeline"
-    const operatorLabel = hasOrderingModeSorted ? node.operator + ' - Pipeline' : node.operator;
+    const operatorLabel = emitsCompleteGroups ? node.operator + ' - Pipeline' : node.operator;
     const operatorText = context.elementFactory.createText({
       id: context.idGenerator.generateId(),
       x,
@@ -117,8 +123,7 @@ export class AggregateNodeGenerator extends BaseNodeGenerator {
 
     // Create detail text elements
     if (detailBuilder.getLineCount() > 0) {
-      // Adjust Y position based on whether ordering_mode is present
-      // When ordering_mode is present, we need more space, so position detail text higher
+      // A printed group mode needs a third line, so position detail text higher
       const detailTextY = hasOrdering ? y + nodeHeight - 55 : y + nodeHeight - 35;
       const lineHeight = TEXT_HEIGHTS.DETAILS_LINE;
       const detailLines = detailBuilder.build(x + 10, detailTextY, nodeWidth - 20);
@@ -131,7 +136,7 @@ export class AggregateNodeGenerator extends BaseNodeGenerator {
       }
     }
 
-    // If ordering_mode=Sorted is present, add it as a separate detail text below
+    // Show the printed group mode as a separate detail line below
     if (hasOrdering) {
       const orderingText = context.elementFactory.createText({
         id: context.idGenerator.generateId(),
@@ -139,7 +144,7 @@ export class AggregateNodeGenerator extends BaseNodeGenerator {
         y: y + nodeHeight - 20, // Position at bottom with padding
         width: nodeWidth - 20,
         height: 20,
-        text: 'ordering_mode=' + node.properties!.ordering_mode,
+        text: modeLine,
         fontSize: FONT_SIZES.DETAILS,
         fontFamily: FONT_FAMILIES.NORMAL,
         textAlign: 'center',
@@ -286,7 +291,7 @@ export class AggregateNodeGenerator extends BaseNodeGenerator {
     if (hasPartialOrdering) {
       const groupColumns = context.propertyParser.parseCommaSeparated(listContent(node.properties?.gby ?? ''))
         .map((col) => context.propertyParser.extractColumnName(col));
-      const indices = node.properties!.ordering_mode.match(/\d+/g) ?? [];
+      const indices = (orderingMode ?? clusteringMode ?? '').match(/\d+/g) ?? [];
       outputSortOrder = indices.map(Number).filter((index) => index < groupColumns.length).map((index) => groupColumns[index]);
     }
 

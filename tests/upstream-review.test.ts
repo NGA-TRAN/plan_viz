@@ -124,3 +124,26 @@ describe('2026-11-08 source-derived compatibility regressions', () => {
     expect(partitionCounts(source).get(source)?.value).toBeUndefined();
   });
 });
+
+describe('2026-12-01 DataFusion 56 group clustering regressions', () => {
+  const clusteringDirectory = path.join(__dirname, 'upstream/2026-12-01');
+  const drawing = (plan: string, mode: string): unknown =>
+    JSON.parse(JSON.stringify(new ConverterService().convert(plan)).split(mode).join('<printed mode>'));
+
+  test.each([
+    ['clustering-full', 'group_clustering_mode=Full', 'ordering_mode=Sorted', 1],
+    ['clustering-partial', 'group_clustering_mode=Partial([1])', 'ordering_mode=PartiallySorted([1])', 1],
+    ['sorted-direct', 'group_clustering_mode=Full', 'ordering_mode=Sorted', 4],
+  ] as const)('%s matches the DataFusion 55 drawing apart from the printed %s', (name, clustering, ordering, aggregates) => {
+    const plan = fs.readFileSync(path.join(clusteringDirectory, name + '.sql'), 'utf8');
+    const modeLines = new ConverterService().convert(plan).elements
+      .filter(element => element.type === 'text' && element.text === clustering);
+    expect(modeLines).toHaveLength(aggregates);
+    expect(drawing(plan, clustering)).toEqual(drawing(plan.split(clustering).join(ordering), ordering));
+  });
+
+  test('the distributed fixture is the 2026-11-08 plan with the renamed aggregate mode', () => {
+    const plan = fs.readFileSync(path.join(clusteringDirectory, 'sorted-direct.sql'), 'utf8');
+    expect(plan.split('group_clustering_mode=Full').join('ordering_mode=Sorted')).toBe(fixture('sorted-direct'));
+  });
+});

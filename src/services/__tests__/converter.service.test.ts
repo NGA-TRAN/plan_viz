@@ -352,6 +352,33 @@ describe('ConverterService', () => {
       });
     });
 
+    it.each(['ordering_mode=PartiallySorted([0])', 'group_clustering_mode=Partial([0])'])(
+      'should mark only the printed ordered group keys of AggregateExec %s',
+      (groupMode) => {
+        const plan = [
+          'ProjectionExec: expr=[a@0 as a, last_value(r.b)@3 as last_col1]',
+          '  AggregateExec: mode=Single, gby=[a@0 as a, b@1 as b, c@2 as c], ' +
+            'aggr=[last_value(r.b)], ' +
+            groupMode,
+          '    HashJoinExec: mode=CollectLeft, join_type=Inner, on=[(a@0, a@0)]',
+          '      DataSourceExec: file_groups={1 group: [[window_2.csv]]}, projection=[a, b, c], ' +
+            'output_ordering=[a@0 ASC, b@1 ASC NULLS LAST, c@2 ASC NULLS LAST], file_type=csv',
+          '      DataSourceExec: file_groups={1 group: [[window_2.csv]]}, projection=[a, b], ' +
+            'output_ordering=[a@0 ASC, b@1 ASC NULLS LAST], file_type=csv',
+        ].join('\n');
+
+        const texts = converter
+          .convert(plan)
+          .elements.filter((el) => el.type === 'text')
+          .filter((t) => !t.containerId);
+        const aggregateTop = texts.find((t) => t.text === 'mode=Single')?.y ?? 0;
+        const labelY = Math.max(...texts.filter((t) => t.y < aggregateTop).map((t) => t.y));
+        const outputLabel = texts.filter((t) => t.y === labelY);
+        const ordered = outputLabel.filter((t) => t.strokeColor === '#1e90ff').map((t) => t.text);
+        expect(ordered).toEqual(['a']);
+      }
+    );
+
     it('should generate correct output from templates/1_DataSource_Sorted_SeveralFiles.sql file', () => {
       const sqlFilePath = path.join(
         __dirname,
