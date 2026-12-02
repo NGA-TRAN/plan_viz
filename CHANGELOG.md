@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Name the metric labels that separate comparison cohorts, for example `output_rows{partition=0} / operator / assumed-profile`, so cohorts that differ only in a label such as `partition` no longer share one label in the metrics panel and `inspectPlan()` results. Cohort IDs and membership are unchanged.
+
 ## [0.1.31] - 2026-12-01
 
 ### Added

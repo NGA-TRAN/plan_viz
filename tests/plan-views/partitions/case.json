@@ -1,0 +1,6 @@
+{
+  "views": {
+    "default": {},
+    "choose": {"metrics": {"display": "heatmap", "metric": "output_rows"}, "interpretation": {"metricProfile": "datafusion-7865139"}}
+  }
+}

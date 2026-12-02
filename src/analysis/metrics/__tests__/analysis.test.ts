@@ -200,3 +200,14 @@ test('ranking distinguishes exact adjacent counts above Number precision and kee
     ['9007199254740993', 1], ['9007199254740993', 1], ['9007199254740992', 3],
   ]);
 });
+test('comparison cohorts separated by metric labels name those labels', async () => {
+  const text = 'ProjectionExec: expr=[x@0 as x], metrics=[output_rows=2]\n' +
+    '  EmptyExec, metrics=[output_rows{partition=0}=3, output_rows{partition=1, filename=a.parquet}=4]';
+  const result = await inspectPlan(text, { interpretation: { metricProfile: METRIC_PROFILE } });
+  if (result.status !== 'ready') throw new Error('Expected a ready inspection');
+  expect(result.metrics.find((m) => m.name === 'output_rows')?.cohorts.map((c) => c.label)).toEqual([
+    'output_rows / operator / assumed-profile',
+    'output_rows{partition=0} / operator / assumed-profile',
+    'output_rows{partition=1, filename=a.parquet} / operator / assumed-profile',
+  ]);
+});

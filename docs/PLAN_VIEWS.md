@@ -128,7 +128,11 @@ color anchors: blue, cyan, green, yellow, orange and red, with a separate white
 zero swatch. An all-zero cohort uses white throughout its legend; Spectrum shows
 only the zero swatch because no positive range exists. Missing values keep their
 original fill and are labeled `Not reported`, rather than `0`.
-Different comparison cohorts require a choice before coloring.
+Different comparison cohorts require a choice before coloring. A cohort label
+names the metric, owner scope and interpretation. When observations carry metric
+labels other than the task key, the label lists them in DataFusion syntax, for
+example `output_rows{partition=0} / operator / assumed-profile`, so cohorts that
+differ only in a label remain distinguishable.
 
 Each palette in capabilities exposes `zero`, `low` and `high`. Spectrum also
 provides `positiveStops`, an ordered array of `{ position, color }` anchors at
