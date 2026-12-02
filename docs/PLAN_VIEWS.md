@@ -23,6 +23,12 @@ byte metrics) set `NormalizedValue.precision` to `'approximate-bucket'`, carry
 `relativeAccuracy` on both `RawField` and `NormalizedValue`, and record
 `estimate` evidence so they remain distinguishable from exact measurements.
 
+Pass the dump itself, not the text `dfd plan` prints from it. That text (the
+tree of stages with `stage_*` totals, `--stage N`, or `--totals`) is not a
+physical plan: the tree of stages has no operators, `stage_*` metrics are
+derived for display, and one stage omits the stages it reads. plan-viz rejects
+it with an `INVALID_PLAN` error naming the first such line.
+
 ## Library and app integration
 
 ```ts

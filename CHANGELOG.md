@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Name the metric labels that separate comparison cohorts, for example `output_rows{partition=0} / operator / assumed-profile`, so cohorts that differ only in a label such as `partition` no longer share one label in the metrics panel and `inspectPlan()` results. Cohort IDs and membership are unchanged.
 - Read DataFusion 56's `group_clustering_mode` on `AggregateExec`. `Full` restores the "AggregateExec - Pipeline" label that `ordering_mode=Sorted` receives, and `Partial([..])` marks only the printed group keys as ordered, like `PartiallySorted`. Both show the printed mode as a detail line; DataFusion 55 drawings are unchanged.
+- Reject `datafusion-distributed` `dfd plan` display text (its tree of stages with `stage_*` totals, `--stage N` and `--totals` output) with an error naming the first display line, instead of failing on a metric line or drawing only the first line as a single box. Convert the encoded plan dump instead.
 
 ## [0.1.31] - 2026-12-01
 

@@ -55,6 +55,10 @@ test('selection-required and malformed selected input are explicit errors', asyn
   await expect(inspectPlan('')).rejects.toMatchObject({ code: 'INVALID_PLAN' });
   await expect(inspectPlan('???')).rejects.toMatchObject({ code: 'INVALID_PLAN' });
   await expect(inspectPlan('┌───── Stage 1 ── tasks=1, partitions=1\n│ EmptyExec\n└─────')).rejects.toMatchObject({ code: 'INVALID_PLAN' });
+  const dfdPlanText = 'DistributedExec\n└─ Stage 1 (Coalesce) tasks=3 partitions=12';
+  for (const request of [inspectPlan, convertPlanView]) {
+    await expect(request(dfdPlanText)).rejects.toMatchObject({ code: 'INVALID_PLAN', message: expect.stringContaining('Line 2 is `dfd plan` display text') });
+  }
 });
 test('malformed unselected variants are retained and diagnosed without invalidating the selected one', async () => {
   const result = await inspectPlan('| plan_type | plan |\n| physical_plan | EmptyExec |\n| Plan with Full Metrics | ??? |');

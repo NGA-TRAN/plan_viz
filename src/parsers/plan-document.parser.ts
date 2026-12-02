@@ -2,6 +2,7 @@ import { ExecutionPlanParser } from './execution-plan.parser';
 import { ParserConfig } from '../types/execution-plan.types';
 import { PlanDocument, PlanSection } from '../types/plan-document.types';
 import { DistributedPlanParser } from './distributed-plan.parser';
+import { findPlanDumpDisplayLine } from './plan-dump-display';
 import { getRegisteredPlanDumpDecoder, isPlanDump } from './plan-dump-registry';
 
 /** Snapshot envelopes are metadata, not operators. Keep every plan section addressable. */
@@ -39,6 +40,11 @@ export class PlanDocumentParser {
     const normalized = parser.extractPhysicalPlanFromExplain(sectionText) ?? sectionText;
     // Some snapshots append a query-result table after the complete physical plan.
     const text = normalized.replace(/\n\+[-+]+\+\n\|[\s\S]*$/, '');
+    const display = findPlanDumpDisplayLine(text);
+    if (display) {
+      throw new Error(`Line ${display.line} is \`dfd plan\` display text, not a physical plan: "${display.text}". ` +
+        'Convert the plan dump given to `dfd plan`, or EXPLAIN output, instead.');
+    }
     if (/^\s*┌─+\s*(?:Distributed\w*Exec|Stage\s+\d+)/m.test(text)) {
       return new DistributedPlanParser(this.config).parse(text);
     }
