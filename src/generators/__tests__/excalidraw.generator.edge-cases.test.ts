@@ -374,6 +374,23 @@ describe('ExcalidrawGenerator - Edge Cases', () => {
       expect(orderingText).toBeDefined();
     });
 
+    it.each([
+      ['ordering_mode', 'Sorted', 'AggregateExec - Pipeline'],
+      ['group_clustering_mode', 'Full', 'AggregateExec - Pipeline'],
+      ['ordering_mode', 'PartiallySorted([0])', 'AggregateExec'],
+      ['group_clustering_mode', 'Partial([0])', 'AggregateExec'],
+    ])('labels AggregateExec with printed %s=%s', (key, value, label) => {
+      const gby = '[a@0 as a, b@1 as b]';
+      const node = NodeBuilder.createAggregateExec('Single', gby, '[count(Int64(1))]', [], {
+        [key]: value,
+      });
+
+      const result = generator.generate(node);
+      const texts = TestHelpers.getTextElements(result.elements).map((t) => t.text);
+      expect(texts).toContain(label);
+      expect(texts).toContain(key + '=' + value);
+    });
+
     it('should handle AggregateExec with complex gby containing brackets and braces', () => {
       const node = NodeBuilder.createAggregateExec(
         'Single',
