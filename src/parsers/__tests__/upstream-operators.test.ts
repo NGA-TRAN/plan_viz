@@ -138,6 +138,16 @@ describe('audited public local operator counts', () => {
       '\n  NumbersExec\n  DataSourceExec: file_groups={3 groups: [...]}').root!;
     expect(partitionCounts(root).get(root)?.value).toBe(3);
   });
+  test.each([
+    'PiecewiseMergeJoin: operator=Gt, join_type=Inner, on=(a > b)',
+    'PiecewiseMergeJoin: operator=Lt, join_type=RightSemi, on=(a < b)',
+    'PiecewiseMergeJoin: operator=GtEq, join_type=LeftMark, on=(a >= b)',
+    'PiecewiseMergeJoinExec: join_type=Full, on=[(a@0, b@0)], op=LtEq',
+  ])('%s keeps the streamed partition capacity', (join) => {
+    const root = new ExecutionPlanParser().parse(join +
+      '\n  NumbersExec\n  DataSourceExec: file_groups={3 groups: [...]}').root!;
+    expect(partitionCounts(root).get(root)?.value).toBe(3);
+  });
   test('legacy isolation assigns contiguous groups with empty output padding', () => {
     const result = analyze(fixture('legacy_partition_isolator'));
     expect(result.diagnostics).toEqual([]);

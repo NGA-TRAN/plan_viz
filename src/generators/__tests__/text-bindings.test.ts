@@ -20,7 +20,7 @@ const unaryOperators = [
 const binaryOperators = [
   'HashJoinExec', 'SortMergeJoin', 'SortMergeJoinExec', 'CrossJoinExec', 'UnionExec',
   'NestedLoopJoinExec', 'InterleaveExec', 'SymmetricHashJoinExec',
-  'PiecewiseMergeJoinExec', 'RecursiveQueryExec', 'ScalarSubqueryExec',
+  'PiecewiseMergeJoin', 'PiecewiseMergeJoinExec', 'RecursiveQueryExec', 'ScalarSubqueryExec',
 ];
 const cases = [
   ...leafOperators.map((operator) => ({ operator, childCount: 0 })),

@@ -1,6 +1,7 @@
 import { ExecutionPlanParser } from '../../parsers/execution-plan.parser';
 import { BaseNodeGenerator } from '../generators/base-node.generator';
 import { NestedLoopJoinNodeGenerator } from '../generators/nested-loop-join-node.generator';
+import { PiecewiseMergeJoinNodeGenerator } from '../generators/piecewise-merge-join-node.generator';
 import { SortMergeJoinNodeGenerator } from '../generators/sort-merge-join-node.generator';
 import { SymmetricHashJoinNodeGenerator } from '../generators/symmetric-hash-join-node.generator';
 import { NodeInfo } from '../types/node-info.types';
@@ -45,5 +46,10 @@ describe('join output columns', () => {
 
   it.each(joins)('%s lists both inputs\' columns without a projection', (join, generatorClass) => {
     expect(joinOutputColumns(join, generatorClass, '')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('PiecewiseMergeJoin, which prints no projection, lists both inputs\' columns', () => {
+    const join = 'PiecewiseMergeJoin: operator=Gt, join_type=Inner, on=(a > a)';
+    expect(joinOutputColumns(join, PiecewiseMergeJoinNodeGenerator, '')).toEqual(['a', 'b', 'c']);
   });
 });

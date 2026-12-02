@@ -16,7 +16,8 @@ const contractOperators = new Set([
   'DataSourceExec', 'RepartitionExec', 'AggregateExec', 'SortExec', 'BroadcastExec',
   'CoalescePartitionsExec', 'SortPreservingMergeExec', 'GlobalLimitExec',
   'HashJoinExec', 'NestedLoopJoinExec', 'CrossJoinExec', 'SortMergeJoin', 'SortMergeJoinExec',
-  'SymmetricHashJoinExec', 'PiecewiseMergeJoinExec', 'UnionExec', 'InterleaveExec',
+  'SymmetricHashJoinExec', 'PiecewiseMergeJoin', 'PiecewiseMergeJoinExec',
+  'UnionExec', 'InterleaveExec',
   'NumbersExec', 'PlaceholderRowExec', 'EmptyExec', 'DistributedAnalyzeExec', 'AnalyzeExec',
   'URLEmitterExec', 'RemoteScanExec', 'RowGeneratorExec', 'PartitionIsolatorExec', 'DistributedUnionExec',
   'NetworkCoalesceExec', 'NetworkShuffleExec', 'NetworkBroadcastExec',
@@ -130,6 +131,10 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
     if (node.operator === 'SortExec') known(p.preserve_partitioning === '[false]' ? 1 : p.preserve_partitioning === '[true]' ? children[0]?.value : undefined, 'sort partition contract');
     if (node.operator === 'NestedLoopJoinExec' && children.length === 2 && p.join_type) known(children[1].value, 'nested-loop probe partitions');
     if (node.operator === 'CrossJoinExec') known(children[1]?.value, 'cross join probe partitions');
+    if (['PiecewiseMergeJoin', 'PiecewiseMergeJoinExec'].includes(node.operator) &&
+      children.length === 2 && p.join_type) {
+      known(children[1].value, 'piecewise merge join streamed partitions');
+    }
     if (node.operator === 'InterleaveExec') known(children.length && children.every((c) => c.value === children[0].value) ? children[0].value : undefined, 'equal interleaved partitions');
     if (custom && children.length > 0) {
       known(children.every((child) => child.value === children[0].value) ?
