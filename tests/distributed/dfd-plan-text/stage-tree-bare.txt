@@ -1,0 +1,3 @@
+DistributedExec
+└─ Stage 2 (Coalesce) tasks=3 partitions=4
+   └─ Stage 1 (Shuffle) tasks=3 partitions=12

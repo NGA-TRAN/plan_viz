@@ -1,0 +1,5 @@
+ProjectionExec: expr=[RainToday@0 as RainToday, count(Int64(1))@1 as count(*)]
+└─ AggregateExec: mode=FinalPartitioned, gby=[RainToday@0 as RainToday], aggr=[count(Int64(1))]
+   └─ RepartitionExec: partitioning=Hash([RainToday@0], 4), input_partitions=3
+      └─ AggregateExec: mode=Partial, gby=[RainToday@0 as RainToday], aggr=[count(Int64(1))]
+         └─ DataSourceExec: file_groups={3 groups}, projection=[RainToday], file_type=parquet

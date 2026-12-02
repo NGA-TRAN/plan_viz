@@ -1,0 +1,12 @@
+DistributedExec
+│ stage_output_rows=11.62 K
+│ stage_output_bytes=362.7 KB
+└─ Stage 3 (Coalesce) tasks=2 partitions=16
+   │ stage_output_rows=11.62 K
+   │ stage_output_bytes=362.7 KB
+   ├─ Stage 1 (Shuffle) tasks=1 partitions=32
+   │    stage_output_rows=147.1 K
+   │    stage_output_bytes=2.2 MB
+   └─ Stage 2 (Shuffle) tasks=2 partitions=32
+        stage_output_rows=3.24 M
+        stage_output_bytes=123.4 MB

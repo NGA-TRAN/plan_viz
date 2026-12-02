@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
+import { findPlanDumpDisplayLine } from '../src/parsers/plan-dump-display';
 
 const { classifyCandidate } = require('../scripts/review-corpus.cjs');
 
@@ -67,6 +68,15 @@ describe('review corpus input classification', () => {
     expect(classifyCandidate('code.rs', 'SortExec::new()')).toMatchObject({ status: 'excluded' });
     expect(classifyCandidate('guide.md', 'SortExec\n  ▲')).toMatchObject({ status: 'unsupported' });
   });
+
+  test.each([
+    'DistributedExec\n│ stage_output_rows=111\n└─ Stage 1 (Coalesce) tasks=3 partitions=12\n     stage_output_rows=111',
+    'Stage 1 (Coalesce) tasks=3 partitions=12\n└─ FilterExec: Rainfall@1 > 0\n   └─ EmptyExec',
+    'Totals\n  elapsed_compute=83.02ms',
+  ])('reports dfd plan display text as unsupported rather than as a non-plan or failure: %s', (text) => {
+    expect(classifyCandidate('plan_dump_display.rs', text, findPlanDumpDisplayLine))
+      .toMatchObject({ status: 'unsupported', inputKind: 'dfd-plan-display', text });
+  });
 });
 
 test('corpus CLI keeps original evidence, extracts known logs, and still reports malformed plans', () => {
@@ -80,9 +90,11 @@ test('corpus CLI keeps original evidence, extracts known logs, and still reports
     fs.writeFileSync(path.join(input, 'broken.snap'), plan.replace('│ CoalescePartitionsExec', '│ BadOperator(') + trailer);
     fs.writeFileSync(path.join(input, 'garbage.snap'), plan + '\nunexpected text');
     fs.writeFileSync(path.join(input, 'sketch.rs'), 'assert_snapshot!(@"RepartitionExec(Hash): task_count=TaskCountAnnotation: soft=2");');
+    fs.writeFileSync(path.join(input, 'display.rs'), 'assert_snapshot!(display, @r"\n    DistributedExec\n    └─ Stage 1 (Coalesce) tasks=3 partitions=12\n    ");');
     execFileSync(process.execPath, ['scripts/review-corpus.cjs', '--fixtures', input, '--output', output]);
     const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
-    expect(manifest.totals).toEqual({ 'fixtures:failed': 2, 'fixtures:rendered': 1, 'fixtures:unsupported': 1 });
+    expect(manifest.totals).toEqual({ 'fixtures:failed': 2, 'fixtures:rendered': 1, 'fixtures:unsupported': 2 });
+    expect(manifest.cases.find((item: { file: string }) => item.file === 'display.rs')).toMatchObject({ inputKind: 'dfd-plan-display' });
     const mixed = manifest.cases.find((item: { file: string }) => item.file === 'mixed.snap');
     expect(fs.readFileSync(path.join(output, mixed.originalInput), 'utf8')).toBe((plan + trailer).trim());
     expect(fs.readFileSync(path.join(output, mixed.input), 'utf8')).toBe(plan);

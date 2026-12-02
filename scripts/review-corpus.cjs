@@ -54,7 +54,13 @@ function routingTrailer(lines) {
   return i > 0 && table.length >= 3 && border.test(table[0]) && border.test(table[table.length - 1]) &&
     table.some(line => /^\|.*\|$/.test(line)) && table.every(line => border.test(line) || /^\|.*\|$/.test(line));
 }
-function classifyCandidate(file, text) {
+// findDisplayLine comes from the build, which callers of this function need not have.
+function classifyCandidate(file, text, findDisplayLine = () => undefined) {
+  const display = findDisplayLine(text);
+  if (display) {
+    return { status: 'unsupported', inputKind: 'dfd-plan-display', text,
+      reason: '`dfd plan` display text at line ' + display.line + '; the encoded plan dump is the supported input.' };
+  }
   if (!physical(text)) return { status: 'excluded', inputKind: 'non-plan', reason: 'Not a physical plan', text };
   const lines = text.trimEnd().split(/\r?\n/), nonempty = lines.filter(line => line.trim());
   if (nonempty.every(line => /^\s*┌─+\s*Stage \d+\s+─+\s*tasks=\d+,\s*partitions=\d+\b/.test(line))) {
@@ -145,6 +151,7 @@ async function exportScenes(out, manifest) {
 }
 async function main() {
   const { ConverterService } = require('../dist');
+  const { findPlanDumpDisplayLine } = require('../dist/parsers/plan-dump-display');
   const args = process.argv.slice(2), value = key => args[args.indexOf(key) + 1];
   if (!args.includes('--output')) throw new Error('Usage: node scripts/review-corpus.cjs --upstream <checkout> --connector <snapshots> --output <directory> [--render]');
   const out = path.resolve(value('--output')); fs.mkdirSync(out, { recursive: true });
@@ -162,7 +169,7 @@ async function main() {
       const sections = candidates(file, raw);
       for (const [index, section] of sections.entries()) {
         const id = name + '/' + relative + '#' + (index + 1);
-        const { text, ...classification } = classifyCandidate(file, section.text);
+        const { text, ...classification } = classifyCandidate(file, section.text, findPlanDumpDisplayLine);
         const item = { id, source: name, file: relative, section: section.title, sourceHash: crypto.createHash('sha256').update(raw).digest('hex'),
           ...classification };
         manifest.cases.push(item);
