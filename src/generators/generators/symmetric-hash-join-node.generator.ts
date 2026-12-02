@@ -117,12 +117,12 @@ export class SymmetricHashJoinNodeGenerator extends BaseNodeGenerator {
     this.drawArrowsToHashTable(context, leftInfo, leftArrows, childY, leftTable, 'left');
     this.drawArrowsToHashTable(context, rightInfo, rightArrows, childY, rightTable, 'right');
 
-    let outputColumns: string[] = [];
-    if (node.properties?.projection) {
-      outputColumns = context.propertyParser.extractProjectionColumns(node.properties.projection);
-    } else {
-      outputColumns = this.mergeColumns(leftInfo.outputColumns, rightInfo.outputColumns);
-    }
+    const outputColumns = this.joinOutputColumns(
+      node,
+      leftInfo.outputColumns,
+      rightInfo.outputColumns,
+      context
+    );
 
     const outputArrowCount = Math.max(leftArrows, rightArrows);
     const { positions: outputArrowPositions, fullCount } =
@@ -248,18 +248,6 @@ export class SymmetricHashJoinNodeGenerator extends BaseNodeGenerator {
       outerEndY,
       childInfo.groupId
     );
-  }
-
-  private mergeColumns(left: string[], right: string[]): string[] {
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const col of [...left, ...right]) {
-      if (!seen.has(col)) {
-        seen.add(col);
-        result.push(col);
-      }
-    }
-    return result;
   }
 
   private truncate(text: string, max: number): string {

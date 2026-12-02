@@ -165,12 +165,12 @@ export class NestedLoopJoinNodeGenerator extends BaseNodeGenerator {
       rectId
     );
 
-    let outputColumns: string[] = [];
-    if (node.properties?.projection) {
-      outputColumns = context.propertyParser.extractProjectionColumns(node.properties.projection);
-    } else {
-      outputColumns = this.mergeColumns(leftInfo.outputColumns, rightInfo.outputColumns);
-    }
+    const outputColumns = this.joinOutputColumns(
+      node,
+      leftInfo.outputColumns,
+      rightInfo.outputColumns,
+      context
+    );
 
     const { positions: outputArrowPositions, fullCount: outputArrowCount } =
       context.arrowCalculator.calculateOutputArrowPositions(rightArrows, x, nodeWidth);
@@ -305,18 +305,6 @@ export class NestedLoopJoinNodeGenerator extends BaseNodeGenerator {
       parentBottomY,
       childInfo.groupId
     );
-  }
-
-  private mergeColumns(left: string[], right: string[]): string[] {
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const col of [...left, ...right]) {
-      if (!seen.has(col)) {
-        seen.add(col);
-        result.push(col);
-      }
-    }
-    return result;
   }
 
   private truncate(text: string, max: number): string {
