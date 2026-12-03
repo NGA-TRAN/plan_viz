@@ -6,7 +6,7 @@ in [`docs/operators/`](./docs/operators/README.md).
 Compared against **datafusion-physical-plan 55.1.0**, plus the DataFusion 56.0.0
 operators in Wave E.
 
-## Implemented (35)
+## Implemented (38)
 
 DataSourceExec, FilterExec, CoalesceBatchesExec, CoalescePartitionsExec,
 RepartitionExec, AggregateExec, ProjectionExec, SortExec,
@@ -16,7 +16,8 @@ BoundedWindowAggExec, NestedLoopJoinExec, UnnestExec, SymmetricHashJoinExec,
 PiecewiseMergeJoin / PiecewiseMergeJoinExec, AsOfJoinExec, InterleaveExec,
 AnalyzeExec, EmptyExec,
 PlaceholderRowExec, LazyMemoryExec / ValuesExec, ExplainExec,
-StreamingTableExec, WorkTableExec, BufferExec, CooperativeExec,
+StreamingTableExec, WorkTableExec, MemDeleteExec, MemUpdateExec,
+DmlResultExec, BufferExec, CooperativeExec,
 DataSinkExec / FileSinkExec, RecursiveQueryExec, ScalarSubqueryExec.
 
 ## Distributed DataFusion
@@ -48,7 +49,10 @@ The source tree supports distributed stage/task diagrams, gather and grouped gat
 [RecursiveQueryExec](docs/operators/recursive-query-exec.md),
 [ScalarSubqueryExec](docs/operators/scalar-subquery-exec.md)
 
-**Wave E (implemented, DataFusion 56):** [AsOfJoinExec](docs/operators/as-of-join-exec.md)
+**Wave E (implemented, DataFusion 56):** [AsOfJoinExec](docs/operators/as-of-join-exec.md),
+[MemDeleteExec](docs/operators/mem-delete-exec.md),
+[MemUpdateExec](docs/operators/mem-update-exec.md),
+[DmlResultExec](docs/operators/dml-result-exec.md)
 
 ## Not real physical operators
 

@@ -50,6 +50,7 @@ import {
   explainLeafOptions,
   workTableLeafOptions,
   streamingTableLeafOptions,
+  dmlCountLeafOptions,
 } from './generators/leaf-node.generator';
 import {
   WrapperNodeGenerator,
@@ -411,6 +412,10 @@ export class ExcalidrawGenerator {
       'StreamingTableExec',
       new LeafNodeGenerator(streamingTableLeafOptions())
     );
+    const dmlCount = new LeafNodeGenerator(dmlCountLeafOptions());
+    this.nodeGeneratorRegistry.register('MemDeleteExec', dmlCount);
+    this.nodeGeneratorRegistry.register('MemUpdateExec', dmlCount);
+    this.nodeGeneratorRegistry.register('DmlResultExec', dmlCount);
     this.nodeGeneratorRegistry.register(
       'BufferExec',
       new WrapperNodeGenerator(bufferWrapperOptions())

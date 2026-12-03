@@ -15,6 +15,8 @@ export const NODE_DIMENSIONS = {
   SYMMETRIC_HASH_JOIN_WIDTH: 420,
   SYMMETRIC_HASH_JOIN_HEIGHT: 170,
   SORT_MERGE_JOIN_HEIGHT: 125,
+  /** Widest box that text fitting grows to; longer lines wrap. */
+  MAX_FITTED_WIDTH: 520,
 } as const;
 
 export const SPACING = {

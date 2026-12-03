@@ -1,5 +1,6 @@
 import { ExcalidrawElement, ExcalidrawText } from '../../types/excalidraw.types';
 import { NodeInfo } from '../types/node-info.types';
+import { NODE_DIMENSIONS } from '../constants';
 import { TextMeasurement } from './text-measurement';
 import { arrowEndpoint, bindingAt } from './arrow-binding';
 
@@ -109,7 +110,7 @@ export function layoutAdaptiveTree(
     const insideGlyph = new Set([...glyphLabels.values()].flat());
     const bodyText = inBody.filter((e): e is ExcalidrawText => e.type === 'text' &&
       !insideGlyph.has(e) && (!e.containerId || e.containerId === body.id));
-    const width = Math.max(body.width, Math.min(520,
+    const width = Math.max(body.width, Math.min(NODE_DIMENSIONS.MAX_FITTED_WIDTH,
       Math.max(0, ...bodyText.map((e) => textWidth(e.text.split('\n')[0], e.fontSize))) + 24));
     body.width = width;
     let cursor = body.y + 8;
