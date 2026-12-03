@@ -384,6 +384,10 @@ export class ExcalidrawGenerator {
       new SymmetricHashJoinNodeGenerator()
     );
     this.nodeGeneratorRegistry.register(
+      'PiecewiseMergeJoin',
+      new PiecewiseMergeJoinNodeGenerator()
+    );
+    this.nodeGeneratorRegistry.register(
       'PiecewiseMergeJoinExec',
       new PiecewiseMergeJoinNodeGenerator()
     );

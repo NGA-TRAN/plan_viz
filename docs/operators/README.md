@@ -32,7 +32,7 @@ The [Distributed DataFusion audit](distributed-datafusion.md) covers current dis
 | `UnnestExec` | `unnest-node.generator.ts` |
 | `NestedLoopJoinExec` | `nested-loop-join-node.generator.ts` |
 | `SymmetricHashJoinExec` | `symmetric-hash-join-node.generator.ts` |
-| `PiecewiseMergeJoinExec` | `piecewise-merge-join-node.generator.ts` |
+| `PiecewiseMergeJoin` / `PiecewiseMergeJoinExec` | `piecewise-merge-join-node.generator.ts` |
 | `InterleaveExec` | `interleave-node.generator.ts` |
 | `AnalyzeExec` | `analyze-node.generator.ts` |
 | `EmptyExec` | `leaf-node.generator.ts` |
@@ -67,7 +67,7 @@ consult the [distributed audit](distributed-datafusion.md) for its scope.
 | Operator | Spec | Children | Why |
 |---|---|---|---|
 | `SymmetricHashJoinExec` | [symmetric-hash-join-exec.md](./symmetric-hash-join-exec.md) | 2 | Streaming / range joins |
-| `PiecewiseMergeJoinExec` | [piecewise-merge-join-exec.md](./piecewise-merge-join-exec.md) | 2 | Single range predicate |
+| `PiecewiseMergeJoin` / `PiecewiseMergeJoinExec` | [piecewise-merge-join-exec.md](./piecewise-merge-join-exec.md) | 2 | Single range predicate |
 | `InterleaveExec` | [interleave-exec.md](./interleave-exec.md) | N | Hash-partition union sibling |
 
 ### Wave C — leaves and wrappers (implemented)

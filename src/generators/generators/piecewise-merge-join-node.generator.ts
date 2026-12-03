@@ -5,9 +5,10 @@ import { BaseNodeGenerator } from './base-node.generator';
 import { NODE_DIMENSIONS, FONT_SIZES, FONT_FAMILIES, TEXT_HEIGHTS } from '../constants';
 
 /**
- * PiecewiseMergeJoinExec: range-predicate merge join.
- * No hash table. Output partitions follow the left child. Sort on the join
- * key is preserved only when both children already expose that key as sorted.
+ * PiecewiseMergeJoin: range-predicate merge join, printed under this name although
+ * DataFusion's `name()` is PiecewiseMergeJoinExec. No hash table. The first child is
+ * buffered and the second streamed; output partitions follow the streamed child. Only
+ * right existence joins keep the streamed child's order (DataFusion 56).
  */
 export class PiecewiseMergeJoinNodeGenerator extends BaseNodeGenerator {
   generate(
@@ -40,7 +41,7 @@ export class PiecewiseMergeJoinNodeGenerator extends BaseNodeGenerator {
         y: y + 5,
         width: nodeWidth,
         height: TEXT_HEIGHTS.OPERATOR,
-        text: 'PiecewiseMergeJoinExec',
+        text: node.operator,
         fontSize: FONT_SIZES.OPERATOR,
         fontFamily: FONT_FAMILIES.BOLD,
         textAlign: 'center',
@@ -50,7 +51,12 @@ export class PiecewiseMergeJoinNodeGenerator extends BaseNodeGenerator {
       })
     );
 
+    // DataFusion prints `operator=Gt, join_type=Inner, on=(l > r)`; earlier plan-viz
+    // inputs use `join_type=Inner, on=[(l@0, r@0)], op=Gt`.
     const details: string[] = [];
+    if (node.properties?.operator) {
+      details.push(`operator=${node.properties.operator}`);
+    }
     if (node.properties?.join_type) {
       details.push(`join_type=${node.properties.join_type}`);
     }
@@ -80,7 +86,7 @@ export class PiecewiseMergeJoinNodeGenerator extends BaseNodeGenerator {
 
     if (node.children.length !== 2) {
       throw new Error(
-        `PiecewiseMergeJoinExec must have exactly 2 children, but found ${node.children.length}`
+        `${node.operator} must have exactly 2 children, but found ${node.children.length}`
       );
     }
 
@@ -120,19 +126,21 @@ export class PiecewiseMergeJoinNodeGenerator extends BaseNodeGenerator {
       'right'
     );
 
-    const outputColumns = this.mergeColumns(leftInfo.outputColumns, rightInfo.outputColumns);
-    const joinKeys = node.properties?.on ?
-      context.propertyParser.extractJoinKeys(node.properties.on) :
-      [];
-    const bothSortedOnKeys =
-      joinKeys.length > 0 &&
-      joinKeys.every(
-        (key) => leftInfo.outputSortOrder.includes(key) && rightInfo.outputSortOrder.includes(key)
-      );
-    const outputSortOrder = bothSortedOnKeys ? [...joinKeys] : [];
+    const outputColumns = this.joinOutputColumns(
+      node,
+      leftInfo.outputColumns,
+      rightInfo.outputColumns,
+      context
+    );
+    // Right existence joins only filter (or mark) streamed rows in arrival order;
+    // DataFusion declares no maintained order for the other join types.
+    const keepsStreamedOrder = ['RightSemi', 'RightAnti', 'RightMark'].includes(
+      node.properties?.join_type ?? ''
+    );
+    const outputSortOrder = keepsStreamedOrder ? [...rightInfo.outputSortOrder] : [];
 
     const { positions: outputArrowPositions, fullCount } =
-      context.arrowCalculator.calculateOutputArrowPositions(leftArrows, x, nodeWidth);
+      context.arrowCalculator.calculateOutputArrowPositions(rightArrows, x, nodeWidth);
 
     return {
       x,
@@ -197,17 +205,5 @@ export class PiecewiseMergeJoinNodeGenerator extends BaseNodeGenerator {
       parentBottomY,
       childInfo.groupId
     );
-  }
-
-  private mergeColumns(left: string[], right: string[]): string[] {
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const col of [...left, ...right]) {
-      if (!seen.has(col)) {
-        seen.add(col);
-        result.push(col);
-      }
-    }
-    return result;
   }
 }
