@@ -1,5 +1,10 @@
-import { isBalanced, listContent, splitTopLevel } from '../parsers/plan-text';
-import { inferOperatorFamily } from './operator-contracts';
+import {
+  isBalanced,
+  listContent,
+  parseRangePartitioning,
+  splitTopLevel,
+} from '../parsers/plan-text';
+import { inferOperatorFamily, repartitionCount } from './operator-contracts';
 import { ExecutionPlanNode } from '../types/execution-plan.types';
 import { PartitionCount, PlanNode } from '../types/plan-document.types';
 
@@ -33,7 +38,8 @@ function countValue(text?: string): number | undefined {
 }
 
 function partitioningCount(text?: string): number | undefined {
-  return text && isBalanced(text) ? countValue(text.match(/(?:,|\()\s*(\d+)\)$/)?.[1]) : undefined;
+  if (!text || !isBalanced(text)) return undefined;
+  return parseRangePartitioning(text)?.count ?? countValue(text.match(/(?:,|\()\s*(\d+)\)$/)?.[1]);
 }
 
 /** Whether a generic box can inherit its children's rendered stream counts. */
@@ -120,7 +126,7 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
       known(Number(m?.[1] ?? m?.[2]), 'declared file groups');
     }
     if (family === 'RepartitionExec' && p.partitioning && children.length === 1) {
-      known(Number(p.partitioning.match(/^(?:Hash\(\[.*\],\s*|RoundRobinBatch\()(\d+)\)$/s)?.[1]), 'repartition contract');
+      known(repartitionCount(p.partitioning), 'repartition contract');
     }
     if (family === 'AggregateExec' && p.mode && /^(Partial|PartialReduce|Final|FinalPartitioned|Single|SinglePartitioned)$/.test(p.mode) && p.gby && p.aggr && children.length === 1) {
       known(['Final', 'Single'].includes(p.mode) ? 1 : children[0].value, 'aggregate mode');

@@ -57,6 +57,24 @@ export function listContent(text: string): string {
   return value.startsWith('[') && value.endsWith(']') ? value.slice(1, -1) : value;
 }
 
+/**
+ * DataFusion prints range partitioning as `Range([ordering], [split points], N)`.
+ * Since DataFusion 56 it appends `, max M` when retained samples allow scaling to
+ * M partitions; N remains the effective partition count.
+ */
+export function parseRangePartitioning(
+  text: string
+): { ordering: string; count: number } | undefined {
+  const args = text.match(/^Range\((.*)\)$/s)?.[1];
+  if (args === undefined || !isBalanced(args)) return undefined;
+  const [ordering, splitPoints, count, capacity, ...rest] = splitTopLevel(args);
+  const lists = [ordering, splitPoints].every((list) => /^\[.*\]$/s.test(list ?? ''));
+  const value = /^[0-9]+$/.test(count ?? '') ? Number(count) : NaN;
+  if (!lists || !Number.isSafeInteger(value) || rest.length > 0 ||
+    (capacity !== undefined && !/^max [0-9]+$/.test(capacity))) return undefined;
+  return { ordering, count: value };
+}
+
 /** A column can itself start with @; only numeric position annotations are removed. */
 export function withoutColumnIndex(text: string): string {
   const positions = new Set(topLevelPositions(text));

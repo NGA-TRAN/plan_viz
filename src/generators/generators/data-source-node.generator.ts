@@ -4,6 +4,7 @@ import { GenerationContext } from '../types/generation-context.types';
 import { BaseNodeGenerator } from './base-node.generator';
 import { visiblePartitions } from '../utils/visible-partitions';
 import { textWidth, wrapLabel } from '../utils/adaptive-layout';
+import { parseRangePartitioning } from '../../parsers/plan-text';
 import {
   NODE_DIMENSIONS,
   FONT_SIZES,
@@ -581,8 +582,13 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
     const outputColumns = context.propertyParser.extractProjectionColumns(node.properties?.projection ?? '');
     const outputSortOrder = context.propertyParser.extractSortOrder(node.properties?.output_ordering ?? '');
     const partitioning = node.properties?.output_partitioning ?? '';
-    const explicitCount = partitioning.match(/^(?:Hash\(\[.*\],\s*|RoundRobinBatch\(|UnknownPartitioning\()([0-9]+)\)$/);
-    const outputCount = explicitCount && Number(explicitCount[1]) > 0 ? Number(explicitCount[1]) : inputArrowCount;
+    const printedCount = partitioning
+      .match(/^(?:Hash\(\[.*\],\s*|RoundRobinBatch\(|UnknownPartitioning\()([0-9]+)\)$/)?.[1];
+    const explicitCount = printedCount !== undefined ?
+      Number(printedCount) :
+      parseRangePartitioning(partitioning)?.count;
+    const outputCount =
+      explicitCount !== undefined && explicitCount > 0 ? explicitCount : inputArrowCount;
     const outputPositions = context.arrowCalculator.calculateOutputArrowPositions(outputCount, x, nodeWidth).positions;
     // Extra source properties remain visible as bounded details.
     const extras = Object.entries(node.properties ?? {}).filter(([key]) =>
@@ -590,7 +596,7 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
       !(key === 'predicate' && node.properties![key].includes('DynamicFilter')));
     if (extras.length || collapseGroups) {
       const summary = ['file groups: ' + (node.properties?.file_groups === undefined ? 'unknown' : streamCount), ...extras.map(([key, value]) => {
-        if (key === 'output_partitioning' && explicitCount) {
+        if (key === 'output_partitioning' && explicitCount !== undefined) {
           const family = value.slice(0, value.indexOf('('));
           return 'output: ' + family + ', ' + outputCount + ' partitions';
         }
@@ -611,7 +617,7 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
       height: nodeHeight,
       rectId,
       inputArrowCount: outputCount,
-      inputArrowPositions: explicitCount ? outputPositions : inputArrowPositions,
+      inputArrowPositions: explicitCount !== undefined ? outputPositions : inputArrowPositions,
       outputColumns,
       outputSortOrder,
     };

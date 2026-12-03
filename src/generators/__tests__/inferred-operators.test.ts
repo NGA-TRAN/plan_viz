@@ -178,6 +178,8 @@ describe('structural operators and inline decorators', () => {
     ['MeadowScanExec: file_groups={1 group: [[a.dat]]}', 'DataSourceExec'],
     ['FoldExec: mode=SinglePartitioned, gby=[id@0], aggr=[count(*)]\n  EmptyExec', 'AggregateExec'],
     ['ScatterExec: partitioning=Hash([id@0], 4)\n  EmptyExec', 'RepartitionExec'],
+    ['ScatterExec: partitioning=Range([k@0 ASC], [(9)], 2, max 4)\n  EmptyExec', 'RepartitionExec'],
+    ['NotARepartition: partitioning=Range([k@0 ASC], [(9)], two)\n  EmptyExec', 'default'],
     ['PairExec: mode=CollectLeft, join_type=Inner, on=[(id@0, id@0)]\n  EmptyExec\n  EmptyExec', 'HashJoinExec'],
     ['AmbiguousExec: mode=Single, gby=[], aggr=[], partitioning=RoundRobinBatch(4)\n  EmptyExec', 'default'],
     ['NotASource: file_groups={1 group: [[a]]}\n  EmptyExec', 'default'],
