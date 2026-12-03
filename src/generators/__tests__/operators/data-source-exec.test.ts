@@ -104,6 +104,25 @@ describe('ExcalidrawGenerator - DataSourceExec', () => {
       expect(dots.length).toBeGreaterThanOrEqual(1);
     });
 
+    it.each([
+      ['Range([f_dkey@1 ASC], [(B), (C)], 3)'],
+      ['Range([f_dkey@1 ASC], [(B), (C)], 3, max 6)'],
+    ])('should summarize %s like other explicit output partitioning', (partitioning) => {
+      const node = NodeBuilder.createNodeWithChildren('ProjectionExec', [
+        NodeBuilder.createDataSourceExec({
+          file_groups: '<slt:ignore>',
+          projection: '[value, f_dkey]',
+          output_partitioning: partitioning,
+        }),
+      ]);
+      const result = generator.generate(node);
+      const texts = TestHelpers.getTextElements(result.elements).map((text) => text.text);
+      expect(texts.some((text) => text.includes('output: Range, 3 partitions'))).toBe(true);
+      expect(texts.some((text) => text.includes('Range(['))).toBe(false);
+      // Unknown file groups: the three streams come from the declared partitioning.
+      expect(TestHelpers.getArrows(result.elements)).toHaveLength(3);
+    });
+
     it('should handle DataSourceExec with children', () => {
       const node = NodeBuilder.createDataSourceExec(
         {

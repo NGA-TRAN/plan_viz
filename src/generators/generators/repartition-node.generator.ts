@@ -4,6 +4,7 @@ import { GenerationContext } from '../types/generation-context.types';
 import { BaseNodeGenerator } from './base-node.generator';
 import { NODE_DIMENSIONS, FONT_SIZES, FONT_FAMILIES, TEXT_HEIGHTS, COLORS } from '../constants';
 import { DetailTextBuilder } from '../builders/detail-text.builder';
+import { parseRangePartitioning } from '../../parsers/plan-text';
 
 /**
  * RepartitionExec node generator
@@ -54,6 +55,7 @@ export class RepartitionNodeGenerator extends BaseNodeGenerator {
     // Extract partitioning property and display as detail text
     let partitioningDetail = '';
     let outputArrowCount = 0;
+    const range = parseRangePartitioning(node.properties?.partitioning ?? '');
     if (node.properties && node.properties.partitioning) {
       const partitioning = node.properties.partitioning;
 
@@ -72,6 +74,11 @@ export class RepartitionNodeGenerator extends BaseNodeGenerator {
         });
         partitioningDetail = `Hash([${columns.join(', ')}], ${partitionCount})`;
         outputArrowCount = parseInt(partitionCount, 10);
+      } else if (range) {
+        // Range([key@0 ASC], [(20), (30)], 3, max 6) -> Range([key], 3)
+        const keys = context.propertyParser.extractSortOrder(range.ordering);
+        partitioningDetail = `Range([${keys.join(', ')}], ${range.count})`;
+        outputArrowCount = range.count;
       } else {
         // RoundRobinBatch format: RoundRobinBatch(16) -> RoundRobinBatch(16)
         const roundRobinMatch = partitioning.match(/^RoundRobinBatch\((\d+)\)$/);
@@ -185,21 +192,22 @@ export class RepartitionNodeGenerator extends BaseNodeGenerator {
       outputColumns = [...childResult.firstChildInfo.outputColumns];
 
       // Determine output sort order based on partitioning type
-      // For Hash and RoundRobinBatch partitioning: only preserve sort order when:
+      // For Hash, RoundRobinBatch and Range partitioning: only preserve sort order when:
       //   - Input is ordered (has outputSortOrder) AND
       //   - Either preserve_order=true (with multiple input partitions) OR input has single partition
       const isHashPartitioning = partitioningDetail.startsWith('Hash');
       const isRoundRobinPartitioning = partitioningDetail.startsWith('RoundRobinBatch');
+      const isRangePartitioning = range !== undefined;
       const inputIsOrdered = childResult.firstChildInfo.outputSortOrder.length > 0;
       const hasSingleInputPartition = childResult.totalInputArrows === 1;
       const preserveOrder = node.properties?.preserve_order === 'true';
 
-      if (isHashPartitioning || isRoundRobinPartitioning) {
+      if (isHashPartitioning || isRoundRobinPartitioning || isRangePartitioning) {
         if (inputIsOrdered && (preserveOrder || hasSingleInputPartition)) {
           // Preserve sort order
           outputSortOrder = [...childResult.firstChildInfo.outputSortOrder];
         } else {
-          // Don't preserve sort order for Hash/RoundRobinBatch partitioning
+          // Don't preserve sort order for Hash/RoundRobinBatch/Range partitioning
           outputSortOrder = [];
         }
       } else {

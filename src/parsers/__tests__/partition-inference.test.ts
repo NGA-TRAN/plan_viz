@@ -48,6 +48,30 @@ describe('partition counts inferred from consumers', () => {
     expect(counts('RedistributeExec: partitioning=RoundRobinBatch(8), input_partitions=2\n  FeedSourceExec'))
       .toEqual([2, 8]);
   });
+  test('range repartitioning counts effective partitions, not the retained sample capacity', () => {
+    const scan = 'StreamingTableExec: partition_sizes=3, ' +
+      'output_partitioning=Range([k@0 ASC], [(20), (40)], 3, max 6)';
+    const range = 'RepartitionExec: ' +
+      'partitioning=Range([k@0 ASC], [(20), (30), (40), (50)], 5, max 6), input_partitions=3';
+    const join = 'HashJoinExec: mode=Partitioned, join_type=Inner, on=[(k@0, k@0)]';
+    expect(counts(`${join}\n  ${range}\n    ${scan}\n  ${range}\n    ${scan}`))
+      .toEqual([3, 5, 3, 5, 5]);
+    expect(counts(
+      'RedistributeExec: partitioning=Range([k@0 ASC], [(1), (2), (3)], 4), input_partitions=3\n' +
+      '  FeedSourceExec'
+    )).toEqual([3, 4]);
+  });
+  test('range output metadata with a sample capacity establishes a source count', () => {
+    expect(counts('FeedSourceExec: output_partitioning=Range([k@0 ASC], [(2), (4)], 3, max 6)'))
+      .toEqual([3]);
+  });
+  test.each([
+    'Range([k@0 ASC], [(10)], two)', 'Range([k@0 ASC], [(10)], 2, max)', 'Range([k@0 ASC], 2)',
+    'Range([k@0 ASC], [(10)], 2, 6)', 'Range([k@0 ASC], [(10)], 9007199254740993)',
+  ])('does not count malformed range partitioning %s', (partitioning) => {
+    expect(counts(`RepartitionExec: partitioning=${partitioning}\n  FeedSourceExec`))
+      .toEqual([undefined, undefined]);
+  });
   test('preserving sort and partial aggregates transmit known output capacity', () => {
     expect(counts('SortExec: preserve_partitioning=[true]\n' +
       '  AggregateExec: mode=Partial, gby=[key@0 as key], aggr=[count(*)]\n    FeedSourceExec', 2))

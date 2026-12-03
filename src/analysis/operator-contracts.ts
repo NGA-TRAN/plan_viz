@@ -1,5 +1,16 @@
-import { isBalanced, listContent, splitTopLevel } from '../parsers/plan-text';
+import {
+  isBalanced,
+  listContent,
+  parseRangePartitioning,
+  splitTopLevel,
+} from '../parsers/plan-text';
 import { ExecutionPlanNode } from '../types/execution-plan.types';
+
+/** Partition count of a RepartitionExec scheme: Hash, RoundRobinBatch or Range. */
+export function repartitionCount(partitioning: string): number | undefined {
+  const count = partitioning.match(/^(?:Hash\(\[.*\],\s*|RoundRobinBatch\()([0-9]+)\)$/s)?.[1];
+  return count === undefined ? parseRangePartitioning(partitioning)?.count : Number(count);
+}
 
 /** A source must print an actual list of file groups, not just reuse the property name. */
 function hasFileGroups(value?: string): boolean {
@@ -26,8 +37,7 @@ const contracts: Array<{ family: string; matches: (node: ExecutionPlanNode) => b
   {
     family: 'RepartitionExec',
     matches: ({ children, properties: p }) => children.length === 1 &&
-      !!p?.partitioning?.match(/^(Hash\(\[.*\],\s*[0-9]+\)|RoundRobinBatch\([0-9]+\))$/s) &&
-      Number(p.partitioning.match(/([0-9]+)\)$/)?.[1]) > 0,
+      (repartitionCount(p?.partitioning ?? '') ?? 0) > 0,
   },
   {
     family: 'HashJoinExec',
