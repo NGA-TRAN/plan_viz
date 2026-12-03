@@ -40,6 +40,7 @@ import { NestedLoopJoinNodeGenerator } from './generators/nested-loop-join-node.
 import { InterleaveNodeGenerator } from './generators/interleave-node.generator';
 import { SymmetricHashJoinNodeGenerator } from './generators/symmetric-hash-join-node.generator';
 import { PiecewiseMergeJoinNodeGenerator } from './generators/piecewise-merge-join-node.generator';
+import { AsOfJoinNodeGenerator } from './generators/as-of-join-node.generator';
 import { AnalyzeNodeGenerator } from './generators/analyze-node.generator';
 import {
   LeafNodeGenerator,
@@ -391,6 +392,7 @@ export class ExcalidrawGenerator {
       'PiecewiseMergeJoinExec',
       new PiecewiseMergeJoinNodeGenerator()
     );
+    this.nodeGeneratorRegistry.register('AsOfJoinExec', new AsOfJoinNodeGenerator());
     this.nodeGeneratorRegistry.register('AnalyzeExec', new AnalyzeNodeGenerator());
     this.nodeGeneratorRegistry.register('EmptyExec', new LeafNodeGenerator(emptyLeafOptions()));
     this.nodeGeneratorRegistry.register(

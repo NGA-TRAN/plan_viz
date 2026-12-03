@@ -1,0 +1,5 @@
+AsOfJoinExec: on=[(grp = grp)], match=[ts >= ts], projection=[id@0]
+  SortExec: expr=[grp@1 ASC, ts@2 ASC], preserve_partitioning=[false]
+    DataSourceExec: partitions=1, partition_sizes=[1]
+  SortExec: expr=[grp@0 ASC, ts@1 ASC], preserve_partitioning=[false]
+    DataSourceExec: partitions=1, partition_sizes=[1]
