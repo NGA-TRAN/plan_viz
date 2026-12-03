@@ -9,6 +9,7 @@ const leafOperators = [
   'DataSourceExec', 'EmptyExec', 'PlaceholderRowExec', 'LazyMemoryExec',
   'ValuesExec', 'ExplainExec', 'WorkTableExec', 'StreamingTableExec',
   'NumbersExec', 'RemoteScanExec', 'RowGeneratorExec', 'URLEmitterExec',
+  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec',
 ];
 const unaryOperators = [
   'CoalescePartitionsExec', 'CoalesceBatchesExec', 'FilterExec', 'RepartitionExec',

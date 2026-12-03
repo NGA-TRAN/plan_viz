@@ -3,14 +3,34 @@ import { NodeInfo } from '../types/node-info.types';
 import { GenerationContext } from '../types/generation-context.types';
 import { BaseNodeGenerator } from './base-node.generator';
 import { NODE_DIMENSIONS, FONT_SIZES, FONT_FAMILIES, TEXT_HEIGHTS } from '../constants';
+import { listContent, splitTopLevel } from '../../parsers/plan-text';
+import { textWidth, wrapLabel } from '../utils/adaptive-layout';
 
 export interface LeafNodeOptions {
   details: (node: ExecutionPlanNode) => string[];
   outputArrows: (node: ExecutionPlanNode) => number;
+  /** Labels on the output arrow; none by default. */
+  outputColumns?: string[];
+  /** Widen the box to fit each detail line, up to the fitted maximum; wrap longer lines. */
+  fitDetailsWidth?: boolean;
 }
 
 /**
- * Shared leaf box for EmptyExec, PlaceholderRowExec, LazyMemoryExec, ValuesExec.
+ * Box width and the detail lines wrapped to it. Text that overflows would make the adaptive
+ * layout re-wrap it, which keeps at most six lines.
+ */
+function fitDetails(details: string[]): { width: number; lines: string[] } {
+  const widest = Math.max(0, ...details.map((line) => textWidth(line, FONT_SIZES.DETAILS)));
+  // The adaptive layout insets text by 12px on each side.
+  const width = Math.min(NODE_DIMENSIONS.MAX_FITTED_WIDTH,
+    Math.max(NODE_DIMENSIONS.DATASOURCE_WIDTH, Math.ceil(widest) + 24));
+  const lines = details.flatMap((line) =>
+    wrapLabel(line, width - 24, FONT_SIZES.DETAILS, Number.POSITIVE_INFINITY).split('\n'));
+  return { width, lines };
+}
+
+/**
+ * Shared leaf box for childless operators such as EmptyExec, ValuesExec and the DML count results.
  * No file-group ellipses. Output arrow count is operator-specific.
  */
 export class LeafNodeGenerator extends BaseNodeGenerator {
@@ -25,8 +45,9 @@ export class LeafNodeGenerator extends BaseNodeGenerator {
     _isRoot: boolean,
     context: GenerationContext
   ): NodeInfo {
-    const details = this.options.details(node);
-    const nodeWidth = NODE_DIMENSIONS.DATASOURCE_WIDTH;
+    const printed = this.options.details(node);
+    const { width: nodeWidth, lines: details } = this.options.fitDetailsWidth ?
+      fitDetails(printed) : { width: NODE_DIMENSIONS.DATASOURCE_WIDTH, lines: printed };
     const detailsTop = 35;
     const detailsHeight = details.length * TEXT_HEIGHTS.DETAILS_LINE;
     const nodeHeight = Math.max(NODE_DIMENSIONS.DEFAULT_HEIGHT, detailsTop + detailsHeight + 10);
@@ -94,7 +115,7 @@ export class LeafNodeGenerator extends BaseNodeGenerator {
       rectId,
       inputArrowCount: fullCount,
       inputArrowPositions: positions,
-      outputColumns: [],
+      outputColumns: [...(this.options.outputColumns ?? [])],
       outputSortOrder: [],
       emitsNoStreams: arrowCount === 0,
     };
@@ -191,5 +212,34 @@ export function streamingTableLeafOptions(): LeafNodeOptions {
       return lines;
     },
     outputArrows: (node) => parsePartitionCount(node.properties?.partition_sizes),
+  };
+}
+
+/** A header and one line per top-level list item, with `@N` column indices removed. */
+function listLines(name: string, value: string): string[] {
+  const items = splitTopLevel(listContent(value)).map((item) => item.replace(/@\d+/g, ''));
+  return items.length > 0 ? [`${name}=`, ...items] : [`${name}=${value}`];
+}
+
+/**
+ * In-memory DML results: one partition holding a single `count` row. DataFusion 55
+ * changed the rows while planning and prints only `rows_affected`; later versions
+ * print the assignments and predicate conjuncts that execution applies.
+ */
+export function dmlCountLeafOptions(): LeafNodeOptions {
+  return {
+    details: (node) => {
+      const properties = node.properties ?? {};
+      if (properties.rows_affected !== undefined) {
+        return [`rows_affected=${properties.rows_affected}`];
+      }
+      const assignments = properties.set === undefined ? [] : listLines('set', properties.set);
+      const predicate = properties.predicate === undefined ?
+        ['all rows (no predicate)'] : listLines('predicate', properties.predicate);
+      return [...assignments, ...predicate];
+    },
+    outputArrows: () => 1,
+    outputColumns: ['count'],
+    fitDetailsWidth: true,
   };
 }

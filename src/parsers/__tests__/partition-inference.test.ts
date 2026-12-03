@@ -125,3 +125,17 @@ describe('partition counts inferred from consumers', () => {
       .some((element) => element.text.includes('unknown') || element.text.startsWith('Diagnostics'))).toBe(false);
   });
 });
+
+describe('DML result leaves', () => {
+  // DataFusion 56.0.0 delete.slt:26, :65 and update.slt:25, a datafusion-cli 56.0.0 update
+  // with a predicate, and DataFusion 55.3.0 delete.slt:39.
+  test.each([
+    'MemDeleteExec',
+    'MemDeleteExec: predicate=[CAST(a@0 AS Int64) = 1, 1 = 1, true]',
+    'MemUpdateExec: set=[a=CAST(1 AS Int32), b=CAST(2 AS Utf8View), c=3, d=CAST(NULL AS Int32)]',
+    'MemUpdateExec: set=[b=z], predicate=[a@0 > 1]',
+    'DmlResultExec: rows_affected=0',
+  ])('%s declares one partition over a contradictory consumer hint', (line) => {
+    expect(counts('CooperativeExec\n  ' + line, 4)).toEqual([1, 1]);
+  });
+});

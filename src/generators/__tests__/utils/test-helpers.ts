@@ -67,6 +67,30 @@ export class TestHelpers {
   }
 
   /**
+   * Finds the box whose bound title is the operator name
+   */
+  static getOperatorBox(result: ExcalidrawData, operator: string): ExcalidrawElement {
+    const title = this.findElementByText(result.elements, operator);
+    const box = result.elements.find((element) => element.id === title?.containerId);
+    if (!box) {
+      throw new Error(`No box titled ${operator}`);
+    }
+    return box;
+  }
+
+  /**
+   * Gets the lines of unbound text drawn inside an operator's box, such as its details
+   */
+  static getDetailLines(result: ExcalidrawData, operator: string): string[] {
+    const box = this.getOperatorBox(result, operator);
+    return this.getTextElements(result.elements)
+      .filter((text) => text.containerId === null &&
+        text.y > box.y && text.y < box.y + box.height &&
+        text.x >= box.x && text.x < box.x + box.width)
+      .flatMap((text) => text.text.split('\n'));
+  }
+
+  /**
    * Asserts that the result is a valid Excalidraw data structure
    */
   static assertValidExcalidrawData(result: ExcalidrawData): void {

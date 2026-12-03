@@ -27,6 +27,12 @@ const contractOperators = new Set([
   'URLEmitterExec', 'RemoteScanExec', 'RowGeneratorExec', 'PartitionIsolatorExec', 'DistributedUnionExec',
   'NetworkCoalesceExec', 'NetworkShuffleExec', 'NetworkBroadcastExec',
   'DataSinkExec', 'FileSinkExec', 'RecursiveQueryExec', 'ScalarSubqueryExec',
+  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec',
+]);
+
+const singlePartitionOperators = new Set([
+  'NumbersExec', 'PlaceholderRowExec', 'EmptyExec', 'DistributedAnalyzeExec',
+  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec',
 ]);
 
 function countValue(text?: string): number | undefined {
@@ -89,7 +95,7 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
       const input = /^\d+$/.test(p.input_partitions ?? '') ? Number(p.input_partitions) : children[0].value;
       known(input === undefined ? undefined : input * Number(p.consumer_tasks), 'broadcast copies per consumer task');
     }
-    if (['NumbersExec', 'PlaceholderRowExec', 'EmptyExec', 'DistributedAnalyzeExec'].includes(node.operator)) known(1, 'single partition operator');
+    if (singlePartitionOperators.has(node.operator)) known(1, 'single partition operator');
     if (node.operator === 'StreamingTableExec' && p.partition_sizes) {
       const sizes = p.partition_sizes;
       known(isBalanced(sizes) && /^\[.*\]$/s.test(sizes) ?
