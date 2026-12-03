@@ -9,14 +9,49 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | 2026-12-02 0.1.32 release check below, incremental on the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
-| Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing and R10 targeted `dfd plan` error implemented](upstream-reviews/2026-12-01.md#follow-up-status), R8 with approved previews |
-| Next work                | R8 remainder: optional clustered-group wording in structural explanations needs approved previews. R9 (new DataFusion 56 operators) is deferred; newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
-| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `0aa2005667d5f529a2eb13bfd4e25151a338d823`; Distributed release v5.0.0 and tag v6.0.0, main `572407dc9e860285979d104e3f95320a3bb55a87` |
-| Audited support          | Existing catalog and Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained                    |
+| Latest review            | 2026-12-02 0.1.33 release check below, incremental on the 0.1.32 check and the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
+| Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing, R10 targeted `dfd plan` error and R9 operators implemented](upstream-reviews/2026-12-01.md#follow-up-status), R9 in PRs #98–#100 with three related corrections in PRs #95–#97; R8 and R9 with approved previews |
+| Next work                | R8 remainder: optional clustered-group wording in structural explanations needs approved previews. Newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
+| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `05b6de3e4729bdc01d81aae0261e580f6cc17723`; Distributed release v5.0.0 and tag v6.0.0, main `cc6ad821eb764265367ae6b7bafd44256852a697` |
+| Audited support          | Operator catalog extended with Wave E, whose specs record DataFusion 56.0.0 `7e7ae72` (55.3.0 for `DmlResultExec`); Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained |
 | Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2026-12-02 — 0.1.33 release check
+
+**Trigger:** preparation of 0.1.33 with the six approved DataFusion 56
+follow-ups: R9's `AsOfJoinExec`, in-memory DML results and materialized CTEs,
+and corrections for `SortMergeJoinExec` projections, printed
+`PiecewiseMergeJoin` and range partitioning, under the user-authorized release
+process. The [2026-12-01 follow-up status](upstream-reviews/2026-12-01.md#follow-up-status)
+records each item with its PR and corrects that review's `SortMergeJoinExec`
+`projection` classification.
+
+**Comparison:** no DataFusion or Distributed release or tag since the 0.1.32
+check. DataFusion main advanced 14 commits from `0aa2005...` to `05b6de3...`
+(December 2, 21:34:50 UTC); Distributed main advanced 2 commits from
+`572407d...` to `cc6ad82...` (December 2, 17:38:20 UTC). All subjects were
+inventoried, and every patch the API returned was scanned for display, metric
+and expected-plan changes.
+
+**Outcome:** no printed-format, operator or metric-export change. DataFusion's
+changes cover proto and Substrait serialization, Parquet pruning and null
+counts, window and group-by execution, hashing performance, casts, FFI,
+deprecations and documentation; the plans added to `aggregate_utf8view_partial_emit.slt`,
+`parquet_legacy_null_counts.slt` (including `EXPLAIN ANALYZE`) and `window.slt`
+use existing operators and properties. Distributed's changes are Iceberg
+row-group pruning with dynamic filters and gRPC error propagation, with no
+plan-dump or display source change. R8's structural wording and R1–R7 remain
+open.
+
+**Validation:** subject inventory and patch scan through the GitHub API, plus
+conversion of all 87 indent-format plan blocks in those three sqllogictest files
+at `05b6de3` with the release build: no failure or diagnostic. No native
+upstream execution, newer-revision dump or visual acceptance.
+
+**Next trigger:** next release, relevant format/semantic change, or agreed
+review, starting from the main revisions above.
 
 ## 2026-12-02 — 0.1.32 release check
 

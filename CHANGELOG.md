@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-02
+
 ### Added
 - Draw DataFusion 56's `AsOfJoinExec` as a two-input join with its `on=` and `match=` details instead of a generic box. Its single right partition is collected once and shared, so output streams and order follow the left input: `projection=` names the output columns and keeps the left sort prefix it retains, and partition analysis takes the left input's count.
 - Draw DataFusion 56's in-memory `MemDeleteExec` and `MemUpdateExec`, and DataFusion 55's `DmlResultExec: rows_affected=N`, as single-partition leaves with one `count` output stream instead of generic boxes. Each `set=` assignment and `predicate=` conjunct gets its own line without column indices, a statement without a predicate states `all rows (no predicate)`, and the box widens to fit its lines, up to 520 px, wrapping longer ones instead of dropping text.
