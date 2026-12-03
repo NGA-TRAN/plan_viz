@@ -442,6 +442,22 @@ export abstract class BaseNodeGenerator implements NodeGeneratorStrategy {
   }
 
   /**
+   * Output columns of a two-input join: its embedded `projection=[...]` when printed,
+   * otherwise the left input's columns followed by the right input's new ones.
+   */
+  protected joinOutputColumns(
+    node: ExecutionPlanNode,
+    left: string[],
+    right: string[],
+    context: GenerationContext
+  ): string[] {
+    const projection = node.properties?.projection;
+    return projection ?
+      context.propertyParser.extractProjectionColumns(projection) :
+      [...new Set([...left, ...right])];
+  }
+
+  /**
    * Column labels for a two-input join: left of the left-input arrows,
    * right of the right-input arrows, offset off the stroke so the text
    * does not sit on the diagonal.

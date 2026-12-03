@@ -1,0 +1,6 @@
+ProjectionExec: expr=[column2@0 as left_b1, column2@1 as right_b1]
+  SortMergeJoinExec: join_type=Inner, on=[(column2@1, column2@1)], filter=column1@0 > column1@1, projection=[column2@1, column2@3]
+    SortExec: expr=[column2@1 ASC], preserve_partitioning=[false]
+      DataSourceExec: partitions=1, partition_sizes=[1]
+    SortExec: expr=[column2@1 ASC], preserve_partitioning=[false]
+      DataSourceExec: partitions=1, partition_sizes=[1]

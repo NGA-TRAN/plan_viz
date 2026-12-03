@@ -236,26 +236,12 @@ export class SortMergeJoinNodeGenerator extends BaseNodeGenerator {
       rightSideInfo.groupId
     );
 
-    // SortMergeJoin output columns = all columns from both sides
-    // Combine columns from left and right inputs
-    const outputColumns: string[] = [];
-    const seenColumns = new Set<string>();
-
-    // Add columns from left side
-    for (const col of leftSideInfo.outputColumns) {
-      if (!seenColumns.has(col)) {
-        outputColumns.push(col);
-        seenColumns.add(col);
-      }
-    }
-
-    // Add columns from right side
-    for (const col of rightSideInfo.outputColumns) {
-      if (!seenColumns.has(col)) {
-        outputColumns.push(col);
-        seenColumns.add(col);
-      }
-    }
+    const outputColumns = this.joinOutputColumns(
+      node,
+      leftSideInfo.outputColumns,
+      rightSideInfo.outputColumns,
+      context
+    );
 
     // Extract output sort order from on= property
     // Output of SortMergeJoin is sorted on the join keys from the on= expressions
