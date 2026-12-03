@@ -9,7 +9,7 @@ Unknown operators render neutral boxes and can reuse known renderers through str
 
 The [Distributed DataFusion audit](distributed-datafusion.md) covers current distributed operators, public examples/test helpers, network formulas, legacy compatibility, and explicit metadata limits.
 
-## Already implemented (38)
+## Already implemented (40)
 
 | Operator | Generator |
 |---|---|
@@ -46,11 +46,13 @@ The [Distributed DataFusion audit](distributed-datafusion.md) covers current dis
 | `MemDeleteExec` | `leaf-node.generator.ts` |
 | `MemUpdateExec` | `leaf-node.generator.ts` |
 | `DmlResultExec` | `leaf-node.generator.ts` |
+| `MaterializedCteScanExec` | `leaf-node.generator.ts` |
 | `BufferExec` | `wrapper-node.generator.ts` |
 | `CooperativeExec` | `wrapper-node.generator.ts` |
 | `DataSinkExec` / `FileSinkExec` | `wrapper-node.generator.ts` |
 | `RecursiveQueryExec` | `recursive-query-node.generator.ts` |
 | `ScalarSubqueryExec` | `scalar-subquery-node.generator.ts` |
+| `MaterializedCteExec` | `materialized-cte-node.generator.ts` |
 
 ## Implemented operator specifications
 
@@ -105,6 +107,8 @@ consult the [distributed audit](distributed-datafusion.md) for its scope.
 | `MemDeleteExec` | [mem-delete-exec.md](./mem-delete-exec.md) | 0 | In-memory `DELETE` count |
 | `MemUpdateExec` | [mem-update-exec.md](./mem-update-exec.md) | 0 | In-memory `UPDATE` count |
 | `DmlResultExec` | [dml-result-exec.md](./dml-result-exec.md) | 0 | DataFusion 55 `DELETE` / `UPDATE` count |
+| `MaterializedCteExec` | [materialized-cte-exec.md](./materialized-cte-exec.md) | 2 | `AS MATERIALIZED` CTE producer |
+| `MaterializedCteScanExec` | [materialized-cte-scan-exec.md](./materialized-cte-scan-exec.md) | 0 | Materialized CTE reference |
 
 ## Not operators (do not implement)
 

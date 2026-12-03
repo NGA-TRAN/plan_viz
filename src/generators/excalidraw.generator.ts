@@ -51,6 +51,7 @@ import {
   workTableLeafOptions,
   streamingTableLeafOptions,
   dmlCountLeafOptions,
+  materializedCteScanLeafOptions,
 } from './generators/leaf-node.generator';
 import {
   WrapperNodeGenerator,
@@ -60,6 +61,7 @@ import {
 } from './generators/wrapper-node.generator';
 import { RecursiveQueryNodeGenerator } from './generators/recursive-query-node.generator';
 import { ScalarSubqueryNodeGenerator } from './generators/scalar-subquery-node.generator';
+import { MaterializedCteNodeGenerator } from './generators/materialized-cte-node.generator';
 import { GenerationContext } from './types/generation-context.types';
 import { NodeInfo } from './types/node-info.types';
 import { groupNodeVisuals } from './utils/node-group';
@@ -429,5 +431,10 @@ export class ExcalidrawGenerator {
     this.nodeGeneratorRegistry.register('FileSinkExec', sink);
     this.nodeGeneratorRegistry.register('RecursiveQueryExec', new RecursiveQueryNodeGenerator());
     this.nodeGeneratorRegistry.register('ScalarSubqueryExec', new ScalarSubqueryNodeGenerator());
+    this.nodeGeneratorRegistry.register('MaterializedCteExec', new MaterializedCteNodeGenerator());
+    this.nodeGeneratorRegistry.register(
+      'MaterializedCteScanExec',
+      new LeafNodeGenerator(materializedCteScanLeafOptions())
+    );
   }
 }

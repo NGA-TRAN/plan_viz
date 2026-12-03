@@ -9,7 +9,7 @@ const leafOperators = [
   'DataSourceExec', 'EmptyExec', 'PlaceholderRowExec', 'LazyMemoryExec',
   'ValuesExec', 'ExplainExec', 'WorkTableExec', 'StreamingTableExec',
   'NumbersExec', 'RemoteScanExec', 'RowGeneratorExec', 'URLEmitterExec',
-  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec',
+  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec', 'MaterializedCteScanExec',
 ];
 const unaryOperators = [
   'CoalescePartitionsExec', 'CoalesceBatchesExec', 'FilterExec', 'RepartitionExec',
@@ -22,7 +22,7 @@ const binaryOperators = [
   'HashJoinExec', 'SortMergeJoin', 'SortMergeJoinExec', 'CrossJoinExec', 'UnionExec',
   'NestedLoopJoinExec', 'InterleaveExec', 'SymmetricHashJoinExec',
   'PiecewiseMergeJoin', 'PiecewiseMergeJoinExec', 'AsOfJoinExec', 'RecursiveQueryExec',
-  'ScalarSubqueryExec',
+  'ScalarSubqueryExec', 'MaterializedCteExec',
 ];
 const cases = [
   ...leafOperators.map((operator) => ({ operator, childCount: 0 })),

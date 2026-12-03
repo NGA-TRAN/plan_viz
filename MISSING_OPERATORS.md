@@ -6,7 +6,7 @@ in [`docs/operators/`](./docs/operators/README.md).
 Compared against **datafusion-physical-plan 55.1.0**, plus the DataFusion 56.0.0
 operators in Wave E.
 
-## Implemented (38)
+## Implemented (40)
 
 DataSourceExec, FilterExec, CoalesceBatchesExec, CoalescePartitionsExec,
 RepartitionExec, AggregateExec, ProjectionExec, SortExec,
@@ -18,7 +18,8 @@ AnalyzeExec, EmptyExec,
 PlaceholderRowExec, LazyMemoryExec / ValuesExec, ExplainExec,
 StreamingTableExec, WorkTableExec, MemDeleteExec, MemUpdateExec,
 DmlResultExec, BufferExec, CooperativeExec,
-DataSinkExec / FileSinkExec, RecursiveQueryExec, ScalarSubqueryExec.
+DataSinkExec / FileSinkExec, RecursiveQueryExec, ScalarSubqueryExec,
+MaterializedCteExec, MaterializedCteScanExec.
 
 ## Distributed DataFusion
 
@@ -52,7 +53,9 @@ The source tree supports distributed stage/task diagrams, gather and grouped gat
 **Wave E (implemented, DataFusion 56):** [AsOfJoinExec](docs/operators/as-of-join-exec.md),
 [MemDeleteExec](docs/operators/mem-delete-exec.md),
 [MemUpdateExec](docs/operators/mem-update-exec.md),
-[DmlResultExec](docs/operators/dml-result-exec.md)
+[DmlResultExec](docs/operators/dml-result-exec.md),
+[MaterializedCteExec](docs/operators/materialized-cte-exec.md),
+[MaterializedCteScanExec](docs/operators/materialized-cte-scan-exec.md)
 
 ## Not real physical operators
 
