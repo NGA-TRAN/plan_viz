@@ -27,7 +27,7 @@ const contractOperators = new Set([
   'URLEmitterExec', 'RemoteScanExec', 'RowGeneratorExec', 'PartitionIsolatorExec', 'DistributedUnionExec',
   'NetworkCoalesceExec', 'NetworkShuffleExec', 'NetworkBroadcastExec',
   'DataSinkExec', 'FileSinkExec', 'RecursiveQueryExec', 'ScalarSubqueryExec',
-  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec',
+  'MemDeleteExec', 'MemUpdateExec', 'DmlResultExec', 'MaterializedCteExec', 'MaterializedCteScanExec',
 ]);
 
 const singlePartitionOperators = new Set([
@@ -152,6 +152,14 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
       known(children[0].value, 'as-of join left partitions');
     }
     if (node.operator === 'InterleaveExec') known(children.length && children.every((c) => c.value === children[0].value) ? children[0].value : undefined, 'equal interleaved partitions');
+    // Children are [body, continuation]; the body only fills the buffer that scans replay.
+    if (node.operator === 'MaterializedCteExec' && children.length === 2) {
+      known(children[1].value, 'materialized CTE continuation partitions');
+    }
+    // Scans use the session's target_partitions, which EXPLAIN never prints.
+    if (node.operator === 'MaterializedCteScanExec') {
+      known(undefined, 'materialized CTE scan partitions not printed');
+    }
     if (custom && children.length > 0) {
       known(children.every((child) => child.value === children[0].value) ?
         children[0].value : undefined, 'custom operator child partition fallback');

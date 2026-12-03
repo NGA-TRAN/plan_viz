@@ -6,9 +6,11 @@ import { NODE_DIMENSIONS, FONT_SIZES, FONT_FAMILIES, TEXT_HEIGHTS } from '../con
 import { listContent, splitTopLevel } from '../../parsers/plan-text';
 import { textWidth, wrapLabel } from '../utils/adaptive-layout';
 
+/** `partitions` is the analyzed output partition count, when one is established. */
 export interface LeafNodeOptions {
-  details: (node: ExecutionPlanNode) => string[];
-  outputArrows: (node: ExecutionPlanNode) => number;
+  details: (node: ExecutionPlanNode, partitions?: number) => string[];
+  /** Undefined draws one arrow whose stream count is unknown. */
+  outputArrows: (node: ExecutionPlanNode, partitions?: number) => number | undefined;
   /** Labels on the output arrow; none by default. */
   outputColumns?: string[];
   /** Widen the box to fit each detail line, up to the fitted maximum; wrap longer lines. */
@@ -45,7 +47,8 @@ export class LeafNodeGenerator extends BaseNodeGenerator {
     _isRoot: boolean,
     context: GenerationContext
   ): NodeInfo {
-    const printed = this.options.details(node);
+    const partitions = context.partitionCounts?.get(node)?.value;
+    const printed = this.options.details(node, partitions);
     const { width: nodeWidth, lines: details } = this.options.fitDetailsWidth ?
       fitDetails(printed) : { width: NODE_DIMENSIONS.DATASOURCE_WIDTH, lines: printed };
     const detailsTop = 35;
@@ -100,7 +103,8 @@ export class LeafNodeGenerator extends BaseNodeGenerator {
       );
     }
 
-    const arrowCount = Math.max(0, this.options.outputArrows(node));
+    const streams = this.options.outputArrows(node, partitions);
+    const arrowCount = Math.max(0, streams ?? 1);
     const { positions, fullCount } = context.arrowCalculator.calculateOutputArrowPositions(
       arrowCount,
       x,
@@ -118,6 +122,7 @@ export class LeafNodeGenerator extends BaseNodeGenerator {
       outputColumns: [...(this.options.outputColumns ?? [])],
       outputSortOrder: [],
       emitsNoStreams: arrowCount === 0,
+      streamCountKnown: streams !== undefined,
     };
   }
 }
@@ -177,6 +182,26 @@ export function workTableLeafOptions(): LeafNodeOptions {
   return {
     details: (node) => (node.properties?.name ? [`name=${node.properties.name}`] : []),
     outputArrows: () => 1,
+  };
+}
+
+export function materializedCteScanLeafOptions(): LeafNodeOptions {
+  return {
+    details: (node, partitions) => {
+      const lines: string[] = [];
+      if (node.properties?.name) {
+        lines.push(`name=${node.properties.name}`);
+      }
+      if (node.properties?.projection) {
+        lines.push(`projection=${node.properties.projection}`);
+      }
+      if (partitions === undefined) {
+        lines.push('partitions: unknown');
+      }
+      return lines;
+    },
+    // EXPLAIN never prints the scan's target_partitions; only consumer metadata can set it.
+    outputArrows: (_node, partitions) => partitions,
   };
 }
 
