@@ -1,0 +1,7 @@
+SortPreservingMergeExec: [id@0 ASC NULLS LAST]
+  SortExec: expr=[id@0 ASC NULLS LAST], preserve_partitioning=[true]
+    AsOfJoinExec: on=[(sym = sym)], match=[ts >= ts], projection=[id@0, ts@2, price@5]
+      SortExec: expr=[sym@1 ASC, ts@2 ASC], preserve_partitioning=[true]
+        DataSourceExec: file_groups={4 groups: [[t1.parquet], [t2.parquet], [t3.parquet], [t4.parquet]]}, projection=[id, sym, ts], file_type=parquet, sort_order_for_reorder=[sym@1 ASC, ts@2 ASC]
+      SortExec: expr=[sym@0 ASC, ts@1 ASC], preserve_partitioning=[false]
+        DataSourceExec: file_groups={1 group: [[q1.parquet]]}, projection=[sym, ts, price], file_type=parquet, sort_order_for_reorder=[sym@0 ASC, ts@1 ASC]

@@ -3,16 +3,18 @@
 This file is a short pointer. The living catalog and per-operator specs are
 in [`docs/operators/`](./docs/operators/README.md).
 
-Compared against **datafusion-physical-plan 55.1.0**.
+Compared against **datafusion-physical-plan 55.1.0**, plus the DataFusion 56.0.0
+operators in Wave E.
 
-## Implemented (34)
+## Implemented (35)
 
 DataSourceExec, FilterExec, CoalesceBatchesExec, CoalescePartitionsExec,
 RepartitionExec, AggregateExec, ProjectionExec, SortExec,
 SortPreservingMergeExec, HashJoinExec, SortMergeJoin / SortMergeJoinExec,
 UnionExec, LocalLimitExec, GlobalLimitExec, CrossJoinExec, WindowAggExec,
 BoundedWindowAggExec, NestedLoopJoinExec, UnnestExec, SymmetricHashJoinExec,
-PiecewiseMergeJoinExec, InterleaveExec, AnalyzeExec, EmptyExec,
+PiecewiseMergeJoin / PiecewiseMergeJoinExec, AsOfJoinExec, InterleaveExec,
+AnalyzeExec, EmptyExec,
 PlaceholderRowExec, LazyMemoryExec / ValuesExec, ExplainExec,
 StreamingTableExec, WorkTableExec, BufferExec, CooperativeExec,
 DataSinkExec / FileSinkExec, RecursiveQueryExec, ScalarSubqueryExec.
@@ -29,7 +31,7 @@ The source tree supports distributed stage/task diagrams, gather and grouped gat
 [UnnestExec](docs/operators/unnest-exec.md)
 
 **Wave B (implemented):** [SymmetricHashJoinExec](docs/operators/symmetric-hash-join-exec.md),
-[PiecewiseMergeJoinExec](docs/operators/piecewise-merge-join-exec.md),
+[PiecewiseMergeJoin / PiecewiseMergeJoinExec](docs/operators/piecewise-merge-join-exec.md),
 [InterleaveExec](docs/operators/interleave-exec.md)
 
 **Wave C (implemented):** [AnalyzeExec](docs/operators/analyze-exec.md),
@@ -46,6 +48,8 @@ The source tree supports distributed stage/task diagrams, gather and grouped gat
 [RecursiveQueryExec](docs/operators/recursive-query-exec.md),
 [ScalarSubqueryExec](docs/operators/scalar-subquery-exec.md)
 
+**Wave E (implemented, DataFusion 56):** [AsOfJoinExec](docs/operators/as-of-join-exec.md)
+
 ## Not real physical operators
 
 `IntersectExec` / `ExceptExec` are rewritten to `HashJoinExec` (LeftSemi /
@@ -56,7 +60,7 @@ LeftAnti). `TopKExec` is `SortExec` + `fetch`. `ParquetExec` / `CsvExec` /
 
 ## Remaining scope
 
-All four implementation waves listed above are complete. This is not an exhaustive inventory of every DataFusion extension. Unknown names may use structural inference or a neutral box; known local rendering does not imply a complete distributed count contract. Abbreviated plans and worker-only recordings can retain unknown counts or routes.
+All five implementation waves listed above are complete. This is not an exhaustive inventory of every DataFusion extension. Unknown names may use structural inference or a neutral box; known local rendering does not imply a complete distributed count contract. Abbreviated plans and worker-only recordings can retain unknown counts or routes.
 
 ## Workflow
 

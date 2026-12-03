@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Draw DataFusion 56's `AsOfJoinExec` as a two-input join with its `on=` and `match=` details instead of a generic box. Its single right partition is collected once and shared, so output streams and order follow the left input: `projection=` names the output columns and keeps the left sort prefix it retains, and partition analysis takes the left input's count.
+
 ### Fixed
 - Label `SortMergeJoinExec` output with the columns of its embedded `projection=[..]`, which DataFusion 56 can print, instead of the columns of both inputs, as `NestedLoopJoinExec` and `SymmetricHashJoinExec` already do. Joins without a projection are unchanged.
 - Draw DataFusion's printed `PiecewiseMergeJoin: operator=.., join_type=.., on=(..)` with the piecewise merge join renderer instead of a generic box. For it and the earlier `PiecewiseMergeJoinExec` input, output streams follow the streamed (second) child, and only `RightSemi`, `RightAnti` and `RightMark` joins keep that child's order, as in DataFusion 56. Other join types no longer claim an order on the join key.

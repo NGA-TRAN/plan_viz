@@ -21,7 +21,7 @@ const contractOperators = new Set([
   'DataSourceExec', 'RepartitionExec', 'AggregateExec', 'SortExec', 'BroadcastExec',
   'CoalescePartitionsExec', 'SortPreservingMergeExec', 'GlobalLimitExec',
   'HashJoinExec', 'NestedLoopJoinExec', 'CrossJoinExec', 'SortMergeJoin', 'SortMergeJoinExec',
-  'SymmetricHashJoinExec', 'PiecewiseMergeJoin', 'PiecewiseMergeJoinExec',
+  'SymmetricHashJoinExec', 'PiecewiseMergeJoin', 'PiecewiseMergeJoinExec', 'AsOfJoinExec',
   'UnionExec', 'InterleaveExec',
   'NumbersExec', 'PlaceholderRowExec', 'EmptyExec', 'DistributedAnalyzeExec', 'AnalyzeExec',
   'URLEmitterExec', 'RemoteScanExec', 'RowGeneratorExec', 'PartitionIsolatorExec', 'DistributedUnionExec',
@@ -140,6 +140,10 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
     if (['PiecewiseMergeJoin', 'PiecewiseMergeJoinExec'].includes(node.operator) &&
       children.length === 2 && p.join_type) {
       known(children[1].value, 'piecewise merge join streamed partitions');
+    }
+    // The right input is collected once and shared by every left partition.
+    if (node.operator === 'AsOfJoinExec' && children.length === 2) {
+      known(children[0].value, 'as-of join left partitions');
     }
     if (node.operator === 'InterleaveExec') known(children.length && children.every((c) => c.value === children[0].value) ? children[0].value : undefined, 'equal interleaved partitions');
     if (custom && children.length > 0) {

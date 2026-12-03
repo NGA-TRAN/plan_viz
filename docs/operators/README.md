@@ -1,14 +1,15 @@
 # DataFusion operator catalog
 
 Comparison of Apache DataFusion physical operators (`datafusion-physical-plan`
-**55.1.0**, September 2026). This catalog describes the current repository;
+**55.1.0**, September 2026), plus the DataFusion **56.0.0** operators in Wave E.
+This catalog describes the current repository;
 see [the changelog](../../CHANGELOG.md) for released versus Unreleased support.
 
 Unknown operators render neutral boxes and can reuse known renderers through structural inference.
 
 The [Distributed DataFusion audit](distributed-datafusion.md) covers current distributed operators, public examples/test helpers, network formulas, legacy compatibility, and explicit metadata limits.
 
-## Already implemented (34)
+## Already implemented (35)
 
 | Operator | Generator |
 |---|---|
@@ -33,6 +34,7 @@ The [Distributed DataFusion audit](distributed-datafusion.md) covers current dis
 | `NestedLoopJoinExec` | `nested-loop-join-node.generator.ts` |
 | `SymmetricHashJoinExec` | `symmetric-hash-join-node.generator.ts` |
 | `PiecewiseMergeJoin` / `PiecewiseMergeJoinExec` | `piecewise-merge-join-node.generator.ts` |
+| `AsOfJoinExec` | `as-of-join-node.generator.ts` |
 | `InterleaveExec` | `interleave-node.generator.ts` |
 | `AnalyzeExec` | `analyze-node.generator.ts` |
 | `EmptyExec` | `leaf-node.generator.ts` |
@@ -49,7 +51,7 @@ The [Distributed DataFusion audit](distributed-datafusion.md) covers current dis
 
 ## Implemented operator specifications
 
-Waves A–D are complete. These files record the local renderer contracts and
+Waves A–E are complete. These files record the local renderer contracts and
 focused verification commands. Distributed count analysis is a separate contract;
 consult the [distributed audit](distributed-datafusion.md) for its scope.
 
@@ -91,6 +93,12 @@ consult the [distributed audit](distributed-datafusion.md) for its scope.
 | `DataSinkExec` / `FileSinkExec` | [data-sink-exec.md](./data-sink-exec.md) | 1 | Write path |
 | `RecursiveQueryExec` | [recursive-query-exec.md](./recursive-query-exec.md) | 2 | Recursive CTE |
 | `ScalarSubqueryExec` | [scalar-subquery-exec.md](./scalar-subquery-exec.md) | N | Uncorrelated scalar subqueries |
+
+### Wave E — DataFusion 56 operators (implemented)
+
+| Operator | Spec | Children | Why |
+|---|---|---|---|
+| `AsOfJoinExec` | [as-of-join-exec.md](./as-of-join-exec.md) | 2 | ASOF joins |
 
 ## Not operators (do not implement)
 
