@@ -21,7 +21,7 @@ interface InspectionWork { inspection: PlanInspection; indexed?: IndexedPlan }
 function parsePhysical(text: string, options: PlanInspectionOptions): PlanDocument {
   const document = new PlanDocumentParser(options.parser).parse(text);
   const validate = (node: ExecutionPlanNode): void => {
-    if (options.parser?.extractProperties !== false && !/^[A-Za-z_]\w*(?:\([^\n]*\))?$/.test(node.operator)) throw new Error('Invalid operator in selected physical plan.');
+    if (options.parser?.extractProperties !== false && !/^[A-Za-z_]\w*(?:\[[^[\]\n]+\])*(?:\([^\n]*\))?$/.test(node.operator)) throw new Error('Invalid operator in selected physical plan.');
     node.children.forEach(validate);
   };
   if (document.kind === 'single') validate(document.root);

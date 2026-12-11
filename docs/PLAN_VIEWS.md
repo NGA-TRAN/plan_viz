@@ -5,6 +5,11 @@ conversion and the default CLI drawing stay unchanged. Both new
 display modes default off; existing raw metric text remains part of the ordinary
 drawing.
 
+Single-tree metric views retain bracket-qualified operator names in colon-delimited
+input, for example `ExampleExec[custom]: metrics=[output_rows=10]`. Qualifiers stay
+in the printed label; accepting a name does not establish an execution contract
+for that operator.
+
 For a step-by-step application integration and acceptance checklist, start with
 [the plan_visualizer integration guide](PLAN_VISUALIZER_INTEGRATION.md). Both
 guides ship in the npm package alongside the public TypeScript declarations.
