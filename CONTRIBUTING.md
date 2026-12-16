@@ -152,7 +152,17 @@ For a release:
 2. Prepare a release branch from updated `master`. Move the appropriate Unreleased
    changelog entries into a dated version section and update both `package.json`
    and `package-lock.json` (for example, `npm version patch --no-git-tag-version`).
-3. Run the checks above, review the package contents, and merge the release PR.
+3. Run the checks above and review the package contents. Before merging the
+   release PR, test `npm pack --ignore-scripts` output in an isolated checkout of
+   [plan-visualizer](https://github.com/NGA-TRAN/plan-visualizer). Establish the
+   baseline with `npm ci`, then install the tarball with `npm install --no-save
+   /absolute/path/to/plan-viz-X.Y.Z.tgz`. Verify only `plan-viz` changed. Follow
+   the [app checks](https://github.com/NGA-TRAN/plan-visualizer/blob/master/CONTRIBUTING.md#automated-browser-checks)
+   on the Pages build. Compare all sample scenes in Normal, Labels and heatmap
+   against the baseline, including geometry, bindings and reported metrics.
+   Exercise the changed input in the browser. Record the app revision, checks
+   and any approved differences in the release PR. Do not commit a local
+   tarball dependency to the app.
 4. Fetch the merged release commit and create its matching tag. Push that exact
    tag, for example `git tag vX.Y.Z <release-commit>` followed by
    `git push origin vX.Y.Z`.

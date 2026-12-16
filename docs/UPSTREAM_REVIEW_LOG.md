@@ -9,14 +9,61 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | 2026-12-02 0.1.33 release check below, incremental on the 0.1.32 check and the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
+| Latest review            | 2026-12-16 0.1.34 release check below, incremental on the 0.1.33 check and the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing, R10 targeted `dfd plan` error and R9 operators implemented](upstream-reviews/2026-12-01.md#follow-up-status), R9 in PRs #98–#100 with three related corrections in PRs #95–#97; R8 and R9 with approved previews |
-| Next work                | R8 remainder: optional clustered-group wording in structural explanations needs approved previews. Newer upstream semantic/profile upgrades remain separate R1–R7 follow-ups. |
-| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `05b6de3e4729bdc01d81aae0261e580f6cc17723`; Distributed release v5.0.0 and tag v6.0.0, main `cc6ad821eb764265367ae6b7bafd44256852a697` |
+| Next work                | Investigate scan label grouping and minimal dump counts below. R8 optional structural wording needs approved previews; newer semantic/profile upgrades remain R1–R7 follow-ups. |
+| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `4e31e0d6b079b7fd9271584f16d3eb5236a4b229`; Distributed release v6.0.0, main `296d4224644db48f71ecf90e5c869c931f9309a9` |
 | Audited support          | Operator catalog extended with Wave E, whose specs record DataFusion 56.0.0 `7e7ae72` (55.3.0 for `DmlResultExec`); Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained |
 | Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2026-12-16 — 0.1.34 release check
+
+**Scope:** [bracket-qualified names in single-tree metric views](https://github.com/NGA-TRAN/plan_viz/pull/102).
+No blocker identified for the existing support scope. Keep the audit, metric
+profiles and dump decoder pins unchanged. Reviewing main does not establish
+support for unreleased features.
+
+**Sources:** inventoried commits and inspected relevant source and fixture changes
+since December 2. [DataFusion](https://github.com/apache/datafusion/compare/05b6de3e4729bdc01d81aae0261e580f6cc17723...4e31e0d6b079b7fd9271584f16d3eb5236a4b229)
+advanced 166 commits (516 paths); no new core tag or release.
+[Distributed](https://github.com/datafusion-contrib/datafusion-distributed/compare/cc6ad821eb764265367ae6b7bafd44256852a697...296d4224644db48f71ecf90e5c869c931f9309a9)
+advanced 28 commits (139 paths). [v6.0.0](https://github.com/datafusion-contrib/datafusion-distributed/releases/tag/v6.0.0)
+was published December 14 on the previously reviewed November 24 tag
+`f20232f5a3ce0ccd724366339ef2466f87e94245`. The following main changes are unreleased.
+
+- **Scan grouping:** [filter sort pushdown](https://github.com/apache/datafusion/commit/5e732eea197c7c4a043eefc90281bfe1819082cd)
+  exposes another ungrouped scan detail in `dynamic_filter_pushdown_config.slt`.
+  Four warnings versus three at baseline; text remained inside the panels.
+  Check movement with the owning scan for this and `dynamic_row_group_pruning`,
+  `parquet_struct_field_pruning` and `push_down_filter_parquet`. Require clean
+  scene validation without relaxing checks or adopting unapproved layout changes.
+- **Dump display:** [optional minimal/custom formats](https://github.com/datafusion-contrib/datafusion-distributed/commit/4103080eb8c5fcd00b40401fa54b1aefb5fb71ae)
+  omit expressions. A synthetic boxed minimal example produced five unknown-count
+  diagnostics. Test real full, minimal and custom dumps, including leaf variants;
+  preserve explicit `Hash(N)`/`Range(N)` counts without inventing keys or order.
+  `metrics.proto` and `plan_dump.zdict` still match the vendored source.
+  [Metric-set bytes](https://github.com/datafusion-contrib/datafusion-distributed/commit/8669cf62289ef38b0148621831ecf4e80ed032e9)
+  are a separate API, not a new dump envelope.
+- **R3:** before updating profiles, test absent versus zero
+  [repartition send times](https://github.com/apache/datafusion/commit/5afe8bef59aad7e7e2a0417a2ddb9430031a84b7),
+  shared-buffer peak accounting, Iceberg `bytes_scanned` counter semantics on
+  cancellation, sliced-view `output_bytes` and the absent receive-buffer gauge.
+- **R4/R7:** pushdown and exact source splitting change plan shapes, not the
+  operator grammar. Test local versus global fetch, null ordering, empty
+  partitions and unknown bounds. Distributed task counts can change; logical
+  routes still apply and do not count RPCs. Keep sampling estimates distinct
+  from complete observations and missing worker metadata.
+
+**Validation:** source probes at `2c1d5d2` (same production code as `165c456`)
+converted 1,743 baseline and 1,776 head DataFusion SLT expectations without
+conversion errors or diagnostics; 134 head expectations contain placeholders.
+The scene warnings above are separate. All eight changed Distributed TPC-DS
+snapshots at both revisions and six new integration snapshots converted without
+diagnostics or non-finite geometry. No native execution, real newer dump or
+visual acceptance. Resume from both main revisions above at the next release,
+relevant format change or profile review.
 
 ## 2026-12-02 — 0.1.33 release check
 
