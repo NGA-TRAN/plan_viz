@@ -218,6 +218,14 @@ first physical variant. Summary/full metric variants are alternatives, never
 combined automatically. Explicit logical selection is `UNSUPPORTED_VARIANT`.
 Selected invalid plans return `INVALID_PLAN`, including existing routing conflicts.
 
+In a single tree, use a colon after a qualified operator name, for example
+`ExampleExec[custom]: metrics=[output_rows=10]`. Consecutive qualifiers such as
+`ExampleExec[custom][region west]` are allowed. Each must contain non-whitespace
+text and cannot contain nested brackets. The printed name stays intact and
+does not establish an execution contract. Qualified names in the comma form
+(`ExampleExec[custom], metrics=[...]`) or inside distributed stages still
+return `INVALID_PLAN` in metric views.
+
 `PlanViewError.code` also includes `INVALID_OPTIONS`, `INVALID_SECTION`,
 `INVALID_VARIANT`, `UNKNOWN_METRIC`, `METRIC_SCOPE_MISMATCH`, `INVALID_COHORT`,
 `UNKNOWN_PROFILE` and `HASH_UNAVAILABLE`. Missing metrics are successful report

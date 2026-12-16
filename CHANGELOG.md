@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Accept bracket-qualified operator names such as `ExampleExec[custom]` in single-tree metric views, preserving their printed labels and reported metrics instead of rejecting them as invalid operators.
+
 ## [0.1.33] - 2026-12-02
 
 ### Added

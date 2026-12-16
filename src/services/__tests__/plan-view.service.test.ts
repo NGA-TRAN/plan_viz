@@ -28,6 +28,35 @@ test.each([
   const options: PlanViewOptions = JSON.parse(JSON.stringify(request));
   await expect(convertPlanView('EmptyExec', options)).rejects.toMatchObject({ code });
 });
+test.each(['labels', 'heatmap'] as const)('%s retains bracket-qualified operator names and metrics', async (display) => {
+  const operator = 'ExampleExec[custom]';
+  const result = await convertPlanView(`${operator}: metrics=[elapsed_compute=2ms, output_rows=10]`, {
+    metrics: { display, metric: 'output_rows' }, interpretation: { metricProfile: METRIC_PROFILE },
+  });
+  expect(result.inspection.index.nodes[0].operator).toBe(operator);
+  expect(result.metrics.status).toBe('ready');
+  expect(result.metrics.cohorts[0].ranking).toHaveLength(1);
+  const { value, owner, color } = result.metrics.cohorts[0].ranking[0];
+  expect(value).toMatchObject({ decimal: '10', unit: 'count' });
+  if (owner.kind !== 'operator') throw new Error('Expected an operator observation');
+  const reference = result.renderIndex.find((ref) => ref.sourceId === owner.sourceId);
+  const body = result.scene.elements.find((element) => reference?.elementIds.includes(element.id));
+  expect(body).toBeDefined();
+  expect(result.scene.elements.some((element) =>
+    element.type === 'text' && element.containerId === body?.id && element.text === operator)).toBe(true);
+  expect(result.scene.elements.some((element) =>
+    reference?.annotationIds.includes(element.id) && element.type === 'text' && element.text === '10')).toBe(true);
+  if (display === 'heatmap') expect(body?.backgroundColor).toBe(color);
+});
+test('retains consecutive nonblank qualifiers in the operator name', async () => {
+  const operator = 'ExampleExec[custom][region west]';
+  const result = await inspectPlan(`${operator}: metrics=[output_rows=10]`);
+  expect(result.index?.nodes[0].operator).toBe(operator);
+});
+test.each(['ExampleExec[custom', 'ExampleExec[]', 'ExampleExec[ ]', 'ExampleExec[a][\t ]', 'ExampleExec[[a]]'])(
+  'rejects malformed bracket-qualified name %s', async (operator) => {
+    await expect(inspectPlan(`${operator}: metrics=[output_rows=10]`)).rejects.toMatchObject({ code: 'INVALID_PLAN' });
+  });
 test('catalog is detached from caller mutation and reports all approved choices', () => {
   const first = getPlanViewCapabilities();
   expect(first.palettes.map((p) => p.id)).toEqual(['orange', 'blue', 'purple', 'spectrum']);

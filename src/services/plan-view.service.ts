@@ -18,10 +18,15 @@ import { annotate } from '../generators/annotations/overlays';
 
 interface InspectionWork { inspection: PlanInspection; indexed?: IndexedPlan }
 
+// Each bracket suffix must contain non-whitespace text and cannot nest.
+const OPERATOR_NAME = /^[A-Za-z_]\w*(?:\[(?!\s*\])[^[\]\n]+\])*(?:\([^\n]*\))?$/;
+
 function parsePhysical(text: string, options: PlanInspectionOptions): PlanDocument {
   const document = new PlanDocumentParser(options.parser).parse(text);
   const validate = (node: ExecutionPlanNode): void => {
-    if (options.parser?.extractProperties !== false && !/^[A-Za-z_]\w*(?:\([^\n]*\))?$/.test(node.operator)) throw new Error('Invalid operator in selected physical plan.');
+    if (options.parser?.extractProperties !== false && !OPERATOR_NAME.test(node.operator)) {
+      throw new Error('Invalid operator in selected physical plan.');
+    }
     node.children.forEach(validate);
   };
   if (document.kind === 'single') validate(document.root);
