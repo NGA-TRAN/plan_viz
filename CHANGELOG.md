@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-16
+
 ### Fixed
-- Accept bracket-qualified operator names such as `ExampleExec[custom]` in single-tree metric views, preserving their printed labels and reported metrics instead of rejecting them as invalid operators.
+- Accept bracket-qualified operator names such as `ExampleExec[custom]: metrics=[output_rows=10]` in single-tree metric views. Labels and heatmaps preserve the printed name and reported metrics. Each qualifier must contain non-whitespace text. Default drawings are unchanged.
 
 ## [0.1.33] - 2026-12-02
 
