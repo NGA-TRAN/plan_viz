@@ -48,6 +48,14 @@ function partitioningCount(text?: string): number | undefined {
   return parseRangePartitioning(text)?.count ?? countValue(text.match(/(?:,|\()\s*(\d+)\)$/)?.[1]);
 }
 
+/** Scalar output count, subordinate to an explicit output_partitioning scheme. */
+export function declaredOutputCount(node: ExecutionPlanNode): number | undefined {
+  const p = node.properties ?? {};
+  // DataFusion MemorySourceConfig prints partitions even when batch counts are hidden.
+  const memorySource = node.operator === 'DataSourceExec' && !node.children.length && p.file_groups === undefined;
+  return countValue(p.output_partitions) ?? (memorySource ? countValue(p.partitions) : undefined);
+}
+
 /** Whether a generic box can inherit its children's rendered stream counts. */
 export function usesChildPartitionFallback(node: ExecutionPlanNode): boolean {
   return !contractOperators.has(inferOperatorFamily(node) ?? node.operator);
@@ -64,7 +72,7 @@ export function partitionCounts(root: ExecutionPlanNode, outputCapacity?: number
     let value = result.get(node)?.value;
     let evidence = result.get(node)?.evidence ?? 'unknown operator contract';
     const input = countValue(p.input_partitions);
-    const explicit = partitioningCount(p.output_partitioning) ?? countValue(p.output_partitions) ??
+    const explicit = partitioningCount(p.output_partitioning) ?? declaredOutputCount(node) ??
       (node.operator === 'NetworkBroadcastExec' ? countValue(p.partitions_per_consumer) : undefined) ??
       (custom || node.operator === 'SamplerExec' ? countValue(p.partitions) : undefined) ??
       (custom ? partitioningCount(p.partitioning) : undefined);

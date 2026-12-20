@@ -1,4 +1,5 @@
 import { ExecutionPlanNode } from '../../types/execution-plan.types';
+import { declaredOutputCount } from '../../analysis/partition-analysis';
 import { NodeInfo } from '../types/node-info.types';
 import { GenerationContext } from '../types/generation-context.types';
 import { BaseNodeGenerator } from './base-node.generator';
@@ -587,8 +588,8 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
     const explicitCount = printedCount !== undefined ?
       Number(printedCount) :
       parseRangePartitioning(partitioning)?.count;
-    const outputCount =
-      explicitCount !== undefined && explicitCount > 0 ? explicitCount : inputArrowCount;
+    const declared = explicitCount ?? declaredOutputCount(node);
+    const outputCount = declared ?? inputArrowCount;
     const outputPositions = context.arrowCalculator.calculateOutputArrowPositions(outputCount, x, nodeWidth).positions;
     // Extra source properties remain visible as bounded details.
     const extras = Object.entries(node.properties ?? {}).filter(([key]) =>
@@ -617,7 +618,8 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
       height: nodeHeight,
       rectId,
       inputArrowCount: outputCount,
-      inputArrowPositions: explicitCount !== undefined ? outputPositions : inputArrowPositions,
+      inputArrowPositions: declared !== undefined ? outputPositions : inputArrowPositions,
+      emitsNoStreams: declared === 0,
       outputColumns,
       outputSortOrder,
     };

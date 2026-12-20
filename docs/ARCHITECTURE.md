@@ -79,6 +79,15 @@ while lists and malformed values do not establish a count.
 Consumer hints propagate through custom unary chains without being divided
 between multiple unknown inputs.
 
+For `DataSourceExec`, prefer a recognized `output_partitioning` scheme, then
+`output_partitions`. Otherwise use the declared `file_groups` for file scans
+or `partitions` for a leaf without file groups. DataFusion 55.2.0's
+[memory source](https://github.com/apache/datafusion/blob/55.2.0/datafusion/datasource/src/memory.rs#L94-L181)
+prints `partitions=N` even when `partition_sizes` is disabled. The optional
+sizes count batches per partition, not rows or streams. In the
+[materialized CTE fixture](../tests/materialized_cte_scalar_subquery.sql),
+`partitions=4, partition_sizes=[1, 0, 0, 0]` still means four streams.
+
 Network analysis supports gather, balanced grouped gather, broadcast, direct
 shuffle, and two-phase shuffle. Effective UNION child contexts determine routing.
 The exact formulas, source references, and metadata limits are in the
