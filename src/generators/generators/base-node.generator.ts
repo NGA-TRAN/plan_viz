@@ -3,7 +3,7 @@ import { ExcalidrawArrow, ExcalidrawText } from '../../types/excalidraw.types';
 import { NodeInfo } from '../types/node-info.types';
 import { GenerationContext } from '../types/generation-context.types';
 import { NodeGeneratorStrategy } from './node-generator.strategy';
-import { SPACING, TEXT_HEIGHTS, FONT_SIZES, FONT_FAMILIES } from '../constants';
+import { ARROW_CONSTANTS, SPACING, TEXT_HEIGHTS, FONT_SIZES, FONT_FAMILIES } from '../constants';
 import { arrowEndpoint, bindingAt } from '../utils/arrow-binding';
 import { DetailTextBuilder } from '../builders/detail-text.builder';
 
@@ -99,7 +99,8 @@ export abstract class BaseNodeGenerator implements NodeGeneratorStrategy {
           arrowPositions = [];
           if (numArrows === 1) {
             arrowPositions.push(parentX + parentWidth / 2);
-          } else if (numArrows === 2) {
+          } else if (numArrows === 2 || numArrows > ARROW_CONSTANTS.MAX_ARROWS_FOR_ELLIPSIS) {
+            // The ellipsis layout only needs the bounds, even for very large counts.
             arrowPositions.push(rectangleLeft);
             arrowPositions.push(rectangleRight);
           } else {

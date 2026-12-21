@@ -51,6 +51,10 @@ guessed. Worker recordings without their full document render as incomplete view
 with no invented inter-stage connections. Malformed complete graphs fail with a
 stage/line diagnostic. Time-partition panels and physical-host placement are not inferred.
 
+An in-memory `DataSourceExec: partitions=N` describes local streams within
+the task, not the number of workers or network connections. See the
+[source count rules](ARCHITECTURE.md) for file scans and explicit overrides.
+
 ## Examples and execution contracts
 
 [Distributed fixtures](../tests/distributed/) cover gathers, grouped gathers,

@@ -1,4 +1,5 @@
 import { ExecutionPlanNode } from '../../types/execution-plan.types';
+import { declaredOutputCount, memorySourcePartitionCount } from '../../analysis/partition-analysis';
 import { NodeInfo } from '../types/node-info.types';
 import { GenerationContext } from '../types/generation-context.types';
 import { BaseNodeGenerator } from './base-node.generator';
@@ -587,21 +588,25 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
     const explicitCount = printedCount !== undefined ?
       Number(printedCount) :
       parseRangePartitioning(partitioning)?.count;
-    const outputCount =
-      explicitCount !== undefined && explicitCount > 0 ? explicitCount : inputArrowCount;
+    const declared = explicitCount ?? declaredOutputCount(node);
+    const outputCount = declared ?? inputArrowCount;
     const outputPositions = context.arrowCalculator.calculateOutputArrowPositions(outputCount, x, nodeWidth).positions;
     // Extra source properties remain visible as bounded details.
     const extras = Object.entries(node.properties ?? {}).filter(([key]) =>
       !['file_groups', 'projection', 'output_ordering', 'limit'].includes(key) &&
       !(key === 'predicate' && node.properties![key].includes('DynamicFilter')));
     if (extras.length || collapseGroups) {
-      const summary = ['file groups: ' + (node.properties?.file_groups === undefined ? 'unknown' : streamCount), ...extras.map(([key, value]) => {
+      const details = extras.map(([key, value]) => {
         if (key === 'output_partitioning' && explicitCount !== undefined) {
           const family = value.slice(0, value.indexOf('('));
           return 'output: ' + family + ', ' + outputCount + ' partitions';
         }
         return key.replace(/_/g, ' ') + ': ' + value;
-      })].join('\n');
+      });
+      if (memorySourcePartitionCount(node) === undefined) {
+        details.unshift('file groups: ' + (node.properties?.file_groups === undefined ? 'unknown' : streamCount));
+      }
+      const summary = details.join('\n');
       context.elements.push(context.elementFactory.createText({
         id: context.idGenerator.generateId(), x: x + 10, y: y + 35, width: nodeWidth - 20,
         height: summary.split('\n').length * 18, text: summary,
@@ -617,7 +622,8 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
       height: nodeHeight,
       rectId,
       inputArrowCount: outputCount,
-      inputArrowPositions: explicitCount !== undefined ? outputPositions : inputArrowPositions,
+      inputArrowPositions: declared !== undefined ? outputPositions : inputArrowPositions,
+      emitsNoStreams: declared === 0,
       outputColumns,
       outputSortOrder,
     };
