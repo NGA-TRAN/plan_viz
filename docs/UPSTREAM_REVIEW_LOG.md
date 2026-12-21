@@ -9,14 +9,52 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | 2026-12-16 0.1.34 release check below, incremental on the 0.1.33 check and the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
+| Latest review            | 2026-12-21 0.1.35 release check below, incremental on the 0.1.34 check and the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing, R10 targeted `dfd plan` error and R9 operators implemented](upstream-reviews/2026-12-01.md#follow-up-status), R9 in PRs #98–#100 with three related corrections in PRs #95–#97; R8 and R9 with approved previews |
-| Next work                | Investigate scan label grouping and minimal dump counts below. R8 optional structural wording needs approved previews; newer semantic/profile upgrades remain R1–R7 follow-ups. |
-| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `4e31e0d6b079b7fd9271584f16d3eb5236a4b229`; Distributed release v6.0.0, main `296d4224644db48f71ecf90e5c869c931f9309a9` |
+| Next work                | Check padded range scans, scan label grouping and minimal dump counts below. R8 optional structural wording needs approved previews; newer semantic/profile upgrades remain R1–R7 follow-ups. |
+| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `749a1c4bd0ca5332fae1730e9e34ab38a58d77c8`; Distributed release v6.0.0, main `a2d8f8c3aa98c25f02d31e06539a0e1bbc4a8c47` |
 | Audited support          | Operator catalog extended with Wave E, whose specs record DataFusion 56.0.0 `7e7ae72` (55.3.0 for `DmlResultExec`); Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained |
 | Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2026-12-21 — 0.1.35 release check
+
+**Scope:** [scan partition counts and in-memory labels](https://github.com/NGA-TRAN/plan_viz/pull/104).
+No release blocker identified at the retained support baselines. This source
+review adopts no new visuals, operator contracts, metric profiles or dump pins.
+
+**Sources:** since December 16, [DataFusion main](https://github.com/apache/datafusion/compare/4e31e0d6b079b7fd9271584f16d3eb5236a4b229...749a1c4bd0ca5332fae1730e9e34ab38a58d77c8)
+advanced 52 commits (173 paths) and [Distributed main](https://github.com/datafusion-contrib/datafusion-distributed/compare/296d4224644db48f71ecf90e5c869c931f9309a9...a2d8f8c3aa98c25f02d31e06539a0e1bbc4a8c47)
+advanced 5 (23 paths). No new core tag or release: [DataFusion 56.0.0](https://github.com/apache/datafusion/blob/749a1c4bd0ca5332fae1730e9e34ab38a58d77c8/docs/source/download.md)
+(November 22) and [Distributed v6.0.0](https://github.com/datafusion-contrib/datafusion-distributed/releases/tag/v6.0.0)
+(December 14) remain current. The changes below are unreleased.
+
+- **Scan counts:** four new [filter plans](https://github.com/apache/datafusion/blob/749a1c4bd0ca5332fae1730e9e34ab38a58d77c8/datafusion/sqllogictest/test_files/simplify_predicates.slt)
+  print `partitions=1, partition_sizes=[0]`. This matches the release fix:
+  [MemorySourceConfig](https://github.com/apache/datafusion/blob/749a1c4bd0ca5332fae1730e9e34ab38a58d77c8/datafusion/datasource/src/memory.rs)
+  advertises one partition with zero batches, not zero streams.
+- **Distributed ranges:** [task-local range scans](https://github.com/datafusion-contrib/datafusion-distributed/commit/8089c6dc1fbc8437901f4535919d4e507cc2156e)
+  reuse `output_partitioning=Range(...)`. Before advancing the [audit](operators/distributed-datafusion.md),
+  verify `partitioned_join.rs`: four ranges across three tasks give two slots
+  each (middle task padded right, last padded left), six gathered; across five
+  tasks the fifth is empty but counts. `NetworkCoalesceExec` retains capacity,
+  not global range boundaries. [Resolver-free planning](https://github.com/datafusion-contrib/datafusion-distributed/commit/03629fe11b42a0c9099b4d07f53cc9da577311ad)
+  can change task counts; do not infer workers. Work-unit feed encoding changes
+  transport, not the plan-dump schema or dictionary.
+- **Profile follow-up:** `equivalence_properties.slt` and `projection_pushdown.slt`
+  show ordering proofs changing sort requirements without new syntax. For
+  [R7](upstream-reviews/2026-11-12.md), compare plans with and without key
+  constraints and keep variant-local constants local. For [R3](upstream-reviews/2026-11-09.md),
+  distinguish [join index reservations](https://github.com/apache/datafusion/commit/b2b548a2764e521407283ef785f2d05f216d55b6)
+  in `build_mem_used` from pool peaks. CLI request counting and Parquet pruning
+  can change observed totals; no new metric reduction rule identified.
+
+**Validation:** GitHub API tag/release and commit inventories, upgrade notes,
+source diffs and saved expectations compared with local count rules. No
+conversion, native execution, newer dump or visual validation in this review.
+Resume from both main revisions above at the next release, relevant format
+change or profile review. The December 16 grouping and dump gaps remain open.
 
 ## 2026-12-16 — 0.1.34 release check
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-21
+
 ### Fixed
 - Draw `DataSourceExec` streams from `output_partitions=N` or an in-memory source's `partitions=N`. Filters, partial aggregates and CollectLeft probes now retain the printed width, including empty partitions. File groups and explicit `output_partitioning` remain supported. Large counts no longer overflow the unary arrow layout before it draws the ellipsis.
 - Omit `file groups: unknown` from in-memory scans in single-node and distributed diagrams. Keep the partition count and any printed batch counts.
