@@ -1,5 +1,5 @@
 import { ExecutionPlanNode } from '../../types/execution-plan.types';
-import { declaredOutputCount } from '../../analysis/partition-analysis';
+import { declaredOutputCount, memorySourcePartitionCount } from '../../analysis/partition-analysis';
 import { NodeInfo } from '../types/node-info.types';
 import { GenerationContext } from '../types/generation-context.types';
 import { BaseNodeGenerator } from './base-node.generator';
@@ -596,13 +596,17 @@ export class DataSourceNodeGenerator extends BaseNodeGenerator {
       !['file_groups', 'projection', 'output_ordering', 'limit'].includes(key) &&
       !(key === 'predicate' && node.properties![key].includes('DynamicFilter')));
     if (extras.length || collapseGroups) {
-      const summary = ['file groups: ' + (node.properties?.file_groups === undefined ? 'unknown' : streamCount), ...extras.map(([key, value]) => {
+      const details = extras.map(([key, value]) => {
         if (key === 'output_partitioning' && explicitCount !== undefined) {
           const family = value.slice(0, value.indexOf('('));
           return 'output: ' + family + ', ' + outputCount + ' partitions';
         }
         return key.replace(/_/g, ' ') + ': ' + value;
-      })].join('\n');
+      });
+      if (memorySourcePartitionCount(node) === undefined) {
+        details.unshift('file groups: ' + (node.properties?.file_groups === undefined ? 'unknown' : streamCount));
+      }
+      const summary = details.join('\n');
       context.elements.push(context.elementFactory.createText({
         id: context.idGenerator.generateId(), x: x + 10, y: y + 35, width: nodeWidth - 20,
         height: summary.split('\n').length * 18, text: summary,

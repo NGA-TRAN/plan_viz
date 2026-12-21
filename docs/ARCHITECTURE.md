@@ -87,6 +87,9 @@ prints `partitions=N` even when `partition_sizes` is disabled. The optional
 sizes count batches per partition, not rows or streams. In the
 [materialized CTE fixture](../tests/materialized_cte_scalar_subquery.sql),
 `partitions=4, partition_sizes=[1, 0, 0, 0]` still means four streams.
+Only a `DataSourceExec` leaf with a valid `partitions` count and no `file_groups`
+omits the unknown file-group label. `output_partitions` alone does not identify
+an in-memory scan.
 
 Network analysis supports gather, balanced grouped gather, broadcast, direct
 shuffle, and two-phase shuffle. Effective UNION child contexts determine routing.

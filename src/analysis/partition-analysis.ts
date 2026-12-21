@@ -48,12 +48,17 @@ function partitioningCount(text?: string): number | undefined {
   return parseRangePartitioning(text)?.count ?? countValue(text.match(/(?:,|\()\s*(\d+)\)$/)?.[1]);
 }
 
+/** MemorySourceConfig prints partitions even when batch counts are hidden. */
+export function memorySourcePartitionCount(node: ExecutionPlanNode): number | undefined {
+  if (node.operator !== 'DataSourceExec' || node.children.length || node.properties?.file_groups !== undefined) {
+    return undefined;
+  }
+  return countValue(node.properties?.partitions);
+}
+
 /** Scalar output count, subordinate to an explicit output_partitioning scheme. */
 export function declaredOutputCount(node: ExecutionPlanNode): number | undefined {
-  const p = node.properties ?? {};
-  // DataFusion MemorySourceConfig prints partitions even when batch counts are hidden.
-  const memorySource = node.operator === 'DataSourceExec' && !node.children.length && p.file_groups === undefined;
-  return countValue(p.output_partitions) ?? (memorySource ? countValue(p.partitions) : undefined);
+  return countValue(node.properties?.output_partitions) ?? memorySourcePartitionCount(node);
 }
 
 /** Whether a generic box can inherit its children's rendered stream counts. */

@@ -16,8 +16,20 @@ const count = (properties: string): number | undefined => {
   const root = new ExecutionPlanParser().parse(`DataSourceExec: ${properties}`).root!;
   return partitionCounts(root).get(root)?.value;
 };
+const labels = (text: string): string => new ConverterService().convert(text).elements
+  .filter((e) => e.type === 'text').map((e) => e.text).join('\n');
 
 describe('DataSourceExec partition streams', () => {
+  test('omits file metadata only for memory sources, even with batch counts disabled', () => {
+    const memory = labels('DataSourceExec: partitions=2, partition_sizes=[2, 1]');
+    expect(memory).toContain('partitions: 2\npartition sizes: [2, 1]');
+    expect(memory).not.toContain('file groups:');
+    expect(labels('DataSourceExec: partitions=0')).not.toContain('file groups:');
+    expect(labels('DataSourceExec: file_groups={3 groups: [...]}, partitions=2')).toContain('file groups: 3');
+    for (const properties of ['output_partitions=2', 'partitions=bad', 'table=orders']) {
+      expect(labels(`DataSourceExec: ${properties}`)).toContain('file groups: unknown');
+    }
+  });
   test.each(['partitions=2, partition_sizes=[2, 1]', 'partitions=2', 'output_partitions=2'])(
     'preserves %s through Filter and Partial to a new three-way repartition', (properties) => {
       const plan = `CoalescePartitionsExec
@@ -64,5 +76,7 @@ describe('DataSourceExec partition streams', () => {
 │   DataSourceExec: partitions=2, partition_sizes=[2, 1]
 └─────`;
     expect(streams(plan)).toEqual([2, 1]);
+    expect(labels(plan)).not.toContain('file groups:');
+    expect(labels(plan)).toContain('partition sizes: [2, 1]');
   });
 });
