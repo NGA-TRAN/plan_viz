@@ -1,0 +1,14 @@
+# CI, npm publishing and this policy
+/.github/               @NGA-TRAN
+/.npmignore             @NGA-TRAN
+/.npmrc                 @NGA-TRAN
+/package.json           @NGA-TRAN
+/package-lock.json      @NGA-TRAN
+
+# Build and package verification
+/scripts/               @NGA-TRAN
+/Makefile               @NGA-TRAN
+/tsconfig*.json         @NGA-TRAN
+/.eslintrc.json         @NGA-TRAN
+/jest.config.js         @NGA-TRAN
+/LICENSE                @NGA-TRAN
