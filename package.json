@@ -97,6 +97,21 @@
     "ts-jest": "^29.1.2",
     "typescript": "^5.4.3"
   },
+  "overrides": {
+    "@excalidraw/excalidraw": {
+      "nanoid": "3.3.20"
+    },
+    "@excalidraw/mermaid-to-excalidraw": {
+      "nanoid": "5.1.16"
+    },
+    "@typescript-eslint/typescript-estree@7": {
+      "minimatch": "11.0.31"
+    },
+    "lodash-es@4.17.21": "4.18.1",
+    "mermaid": {
+      "katex": "0.18.4"
+    }
+  },
   "config": {
     "commitizen": {
       "path": "./node_modules/cz-conventional-changelog"

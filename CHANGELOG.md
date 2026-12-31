@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Update transitive development dependencies for linting, test file matching and Excalidraw verification. Keep the Node 20-compatible KaTeX CLI dependency and leave the library's runtime dependencies unchanged.
+
 ## [0.1.35] - 2026-12-21
 
 ### Fixed
