@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Accept DataFusion join null-handling annotations, multi-key `RepartitionExec` orderings and `CASE … END = …` predicates in `parsePhysicalPlanStrict`. Keep exact field spans and reject repeated flags. No change to the legacy parser or diagrams.
+
 ## [0.1.36] - 2027-01-01
 
 ### Added

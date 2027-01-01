@@ -37,6 +37,7 @@ function commaFields(source: Token, code: ParseDiagnosticCode): Token[] {
 }
 
 const assignment = /^([A-Za-z_][\w.-]*)\s*=/;
+const sortKeyEnd = /\s(?:ASC|DESC)(?: NULLS (?:FIRST|LAST))?$/;
 
 function metricLabels(source: Token): PlanProperty[] {
   const names = new Set<string>();
@@ -77,7 +78,7 @@ function metrics(value: Token): PlanMetric[] {
 
 type Options = Pick<PhysicalPlanNode, 'properties' | 'metrics'>;
 
-function checkValue(value: Token): void {
+function checkValue(value: Token, isPredicate: boolean): void {
   const { text, span } = value;
   if (!text || /^[=,]/.test(text)) reject('INVALID_SYNTAX', 'Missing property name or value.', span);
   const positions = topLevelPositions(text);
@@ -87,6 +88,8 @@ function checkValue(value: Token): void {
       // A second equality in a conjunct is not another option.
       const end = text.slice(0, p).trimEnd().length;
       if (/\b(?:AND|OR)$/i.test(text.slice(Math.max(0, end - 4), end))) continue;
+      // The equality following a CASE expression is not an option named END.
+      if (isPredicate && /^CASE\b/i.test(text) && /^END\s+=\s+\S/i.test(text.slice(p))) continue;
       reject('AMBIGUOUS_SYNTAX', 'Possible missing comma before a named option.', span);
     }
   }
@@ -100,37 +103,45 @@ function parseOptions(source: Token, operator: string): Options {
   const seen = new Map<string, SourceSpan>();
   let observations: PlanMetric[] | null = null;
   const fields = commaFields(source, 'INVALID_SYNTAX');
+  const join = operator === 'HashJoinExec' || operator === 'SortMergeJoinExec';
   for (let i = 0; i < fields.length; i++) {
     const field = fields[i];
     // FilterExec displays a positional predicate with spaced equality, unlike key=value options.
-    const assignmentMatch = field.text.match(assignment);
+    const assignmentMatch = field.text.match(assignment) ??
+      (join ? field.text.match(/^(NullsEqual): (?=true$)/) : null);
     const predicate = !i && operator === 'FilterExec' && assignmentMatch?.[1] !== 'metrics' &&
       /^[A-Za-z_][\w.-]*\s+=\s+/.test(field.text);
     const match = predicate ? null : assignmentMatch;
     const name = match?.[1] ?? null;
+    // Preserve a printed flag verbatim, but share its duplicate key across both spellings.
+    const nullAware = join && (field.text === 'null_aware' ||
+      (operator === 'HashJoinExec' && /^null_aware\(value_keys=\d+\)$/.test(field.text)));
     if (!name && /^metrics(?:\s|\[|$)/.test(field.text)) {
       reject('INVALID_METRICS', 'Expected metrics=[...].', field.span);
     }
-    if (!name && i > 0) reject('UNCONSUMED_INPUT', 'Expected a named option after the comma.', field.span);
-    if (name === 'output_ordering') {
-      // DataFusion memory scans print a comma-separated ordering without outer brackets.
+    if (!name && !nullAware && i > 0) reject('UNCONSUMED_INPUT', 'Expected a named option after the comma.', field.span);
+    const repartitionOrder = operator === 'RepartitionExec' && name === 'sort_exprs' && sortKeyEnd.test(field.text);
+    if (name === 'output_ordering' || repartitionOrder) {
+      // Both displays can print a comma-separated ordering without outer brackets.
       while (i + 1 < fields.length && !assignment.test(fields[i + 1].text) &&
-        /\s(?:ASC|DESC)(?: NULLS (?:FIRST|LAST))?$/.test(fields[i + 1].text)) {
+        sortKeyEnd.test(fields[i + 1].text)) {
         i++;
       }
     }
     const span = { ...field.span, end: fields[i].span.end };
     const value = token(source, field.span.start - source.span.start + (match?.[0].length ?? 0), span.end - source.span.start);
-    if (name) {
-      const first = seen.get(name);
-      if (first) reject('DUPLICATE_PROPERTY', `Duplicate property '${name}'.`, span, first);
-      seen.set(name, span);
+    const key = nullAware ? 'null_aware' : name;
+    if (key) {
+      const first = seen.get(key);
+      if (first) reject('DUPLICATE_PROPERTY', `Duplicate property '${key}'.`, span, first);
+      seen.set(key, span);
     }
     if (name === 'metrics') {
       observations = metrics(value);
       continue;
     }
-    checkValue(value);
+    const positionalFilter = operator === 'FilterExec' && name === null;
+    checkValue(value, positionalFilter || name === 'filter' || name === 'predicate');
     properties.push({ name, rawValue: value.text, span });
   }
   return { properties, metrics: observations };

@@ -50,8 +50,14 @@ else console.error(result.diagnostics);
   are preserved, including unfamiliar ones. `level` starts at zero.
 - `properties` are ordered `{ name, rawValue, span }` entries. An initial positional
   expression or qualifier has `name: null`. Top-level named options are comma
-  separated. Nested delimiters, quoted literals and unbracketed `output_ordering`
-  sort keys stay in their values. Repeated option names are rejected.
+  separated. Nested delimiters, quoted literals, `CASE … END = …` predicates,
+  and unbracketed sort keys in `output_ordering` and `RepartitionExec`'s
+  `sort_exprs` stay in their values. Repeated option names are rejected.
+- On `HashJoinExec` and `SortMergeJoinExec`, `NullsEqual: true` has name
+  `NullsEqual` and raw value `true`. The standalone `null_aware` flag (also
+  `null_aware(value_keys=N)` on hash joins) is a separate entry with `name: null`
+  and the entire flag as `rawValue`. Both forms count as the same flag for
+  duplicate detection. A positional entry can therefore follow named options.
 - `metrics` is `null` if absent, `[]` for `metrics=[]`, otherwise ordered entries
   with `name`, `labels`, `rawValue` and `span`. Repeated observations are kept;
   units and zeroes are not converted. No metric becomes an operator property.
