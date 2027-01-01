@@ -105,6 +105,51 @@ describe('strict single-node physical plans', () => {
     expect(parse('MysteryLeaf: partitions=banana').properties[0].rawValue).toBe('banana');
   });
 
+  it.each([
+    ['HashJoinExec', 'null_aware', null, 'null_aware'],
+    ['HashJoinExec', 'null_aware(value_keys=2)', null, 'null_aware(value_keys=2)'],
+    ['HashJoinExec', 'NullsEqual: true', 'NullsEqual', 'true'],
+    ['SortMergeJoinExec', 'null_aware', null, 'null_aware'],
+    ['SortMergeJoinExec', 'NullsEqual: true', 'NullsEqual', 'true'],
+  ])('keeps %s annotation %s separate from the projection and metrics', (operator, annotation, name, rawValue) => {
+    const line = `${operator}: on=[(a@0, b@0)], projection=[a@0], ${annotation}`;
+    const text = `RootExec\n  ${line}, metrics=[output_rows=0]\n    EmptyExec\n    EmptyExec`;
+    const node = parse(text).children[0];
+    expect(node.properties).toMatchObject([
+      { name: 'on', rawValue: '[(a@0, b@0)]' }, { name: 'projection', rawValue: '[a@0]' },
+      { name, rawValue },
+    ]);
+    const { start, end } = node.properties[2].span;
+    expect(text.slice(start, end)).toBe(annotation);
+    expect(node.metrics).toMatchObject([{ name: 'output_rows', rawValue: '0' }]);
+    expect(node.children).toHaveLength(2);
+    expect(parse(line).properties[2].rawValue).toBe(rawValue);
+  });
+
+  it('retains all unbracketed repartition sort keys in one source span', () => {
+    const keys = 'x@0 ASC NULLS LAST,  date_trunc(\'day\', ts@1) DESC, y@2 ASC';
+    const line = `RepartitionExec: preserve_order=true, sort_exprs=${keys}`;
+    const node = parse(`${line}, metrics=[]`);
+    expect(node.properties).toMatchObject([
+      { name: 'preserve_order', rawValue: 'true' }, { name: 'sort_exprs', rawValue: keys },
+    ]);
+    const { start, end } = node.properties[1].span;
+    expect(line.slice(start, end)).toBe(`sort_exprs=${keys}`);
+    expect(node.metrics).toEqual([]);
+    expect(parse(line).properties).toEqual(node.properties);
+  });
+
+  it('keeps a CASE equality in positional and named predicates', () => {
+    const predicate = 'CASE WHEN x@0 IS NOT NULL THEN x@0 ELSE y@1 END = 1';
+    expect(parse(`FilterExec: ${predicate}, projection=[x@0]`).properties[0])
+      .toMatchObject({ name: null, rawValue: predicate });
+    expect(parse(`NestedLoopJoinExec: join_type=Inner, filter=${predicate}`).properties[1])
+      .toMatchObject({ name: 'filter', rawValue: predicate });
+    const pushed = 'CASE WHEN get_field(s@0, a) IS NOT NULL THEN get_field(s@0, a) ELSE y@1 END = 1';
+    const root = parse(`FilterExec: ${predicate}\n  DataSourceExec: file_type=parquet, predicate=${pushed}`);
+    expect(root.children[0].properties[1]).toMatchObject({ name: 'predicate', rawValue: pushed });
+  });
+
   it('keeps diagnostic spans in the original input after CRLF and blank lines', () => {
     const result = parsePhysicalPlanStrict('RootExec\r\n\r\n      ScanExec');
     expect(result.diagnostics[0]?.span).toEqual({ line: 3, start: 12, end: 18 });
@@ -129,6 +174,17 @@ describe('strict single-node physical plans', () => {
     ['DataSourceExec: partitions=2, partitions=2', 'DUPLICATE_PROPERTY'],
     ['DataSourceExec: partitions=2 partitions=3', 'AMBIGUOUS_SYNTAX'],
     ['DataSourceExec: partitions=2, stray', 'UNCONSUMED_INPUT'],
+    ['DataSourceExec: partitions=2, null_aware', 'UNCONSUMED_INPUT'],
+    ['HashJoinExec: on=[], null_aware(value_keys=x)', 'UNCONSUMED_INPUT'],
+    ['HashJoinExec: on=[], null_aware, null_aware(value_keys=2)', 'DUPLICATE_PROPERTY'],
+    ['HashJoinExec: on=[], NullsEqual: true, NullsEqual=true', 'DUPLICATE_PROPERTY'],
+    ['HashJoinExec: on=[], NullsEqual: true trailing', 'UNCONSUMED_INPUT'],
+    ['RepartitionExec: sort_exprs=x@0 ASC, stray', 'UNCONSUMED_INPUT'],
+    ['RepartitionExec: sort_exprs=bad, y@1 ASC', 'UNCONSUMED_INPUT'],
+    ['RepartitionExec: sort_exprs=, x@0 ASC', 'INVALID_SYNTAX'],
+    ['RepartitionExec: sort_exprs=x@0 ASC, y@1 DESC, sort_exprs=z@2 ASC', 'DUPLICATE_PROPERTY'],
+    ['FilterExec: CASE WHEN x@0 THEN y@1 END = 1 projection=[]', 'AMBIGUOUS_SYNTAX'],
+    ['DataSourceExec: partitions=2 END = 1', 'AMBIGUOUS_SYNTAX'],
     ['DataSourceExec: partitions=1 extra', 'UNCONSUMED_INPUT'],
     ['DataSourceExec: partitions=1 |', 'UNCONSUMED_INPUT'],
     ['DataSourceExec: partitions=1;partitions=2', 'AMBIGUOUS_SYNTAX'],

@@ -9,14 +9,40 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | 2027-01-01 0.1.36 release check below, incremental on the 0.1.35 check |
+| Latest review            | 2027-01-01 strict parser corpus follow-up to the 0.1.36 release check |
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing, R10 targeted `dfd plan` error and R9 operators implemented](upstream-reviews/2026-12-01.md#follow-up-status), R9 in PRs #98–#100 with three related corrections in PRs #95–#97; R8 and R9 with approved previews |
 | Next work                | Check physical root identity before a DataFusion 57 upgrade, and metric categories and ordered UNION placeholders before a Distributed upgrade. Retain the earlier range, grouping, minimal dump and R1–R8 follow-ups. |
-| Next comparison baseline | DataFusion stable 56.1.0 (55.3.0 on the 55 branch), main `1ea581719c098678122986c09bdbf830f65d022c`; Distributed release v6.0.0, main `b0274a0fc186af031772f7d7fcad92366e8885ba` |
+| Next comparison baseline | DataFusion stable 56.1.0 (55.3.0 on the 55 branch), main `d3c357d36c0d046d6e5f10c73ae9fb518bf86a46`; Distributed release v6.0.0, main `b0274a0fc186af031772f7d7fcad92366e8885ba` |
 | Audited support          | Operator catalog extended with Wave E, whose specs record DataFusion 56.0.0 `7e7ae72` (55.3.0 for `DmlResultExec`); Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained |
 | Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2027-01-01 — strict parser corpus follow-up
+
+Stable releases and Distributed main are unchanged since the check below.
+The [additional DataFusion commit](https://github.com/apache/datafusion/compare/1ea581719c098678122986c09bdbf830f65d022c...d3c357d36c0d046d6e5f10c73ae9fb518bf86a46)
+is toolchain cleanup. A broader check of existing printed syntax found gaps:
+
+- [Hash joins](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/joins/hash_join/exec.rs#L1420-L1456)
+  print null handling outside `on` and `projection`. [Sort-merge joins on main](https://github.com/apache/datafusion/blob/d3c357d36c0d046d6e5f10c73ae9fb518bf86a46/datafusion/physical-plan/src/joins/sort_merge_join/exec.rs#L518-L525)
+  also print `null_aware`. Preserve these as separate fields, unbracketed
+  [repartition sort keys](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/physical-plan/src/repartition/mod.rs#L1627-L1637)
+  as one field, and [CASE equalities](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files/projection_pushdown.slt#L1976-L1977)
+  in predicates. See [regressions](../src/parsers/__tests__/strict-physical-plan.test.ts).
+- Probe: extract consecutive numbered `01)` blocks rooted at an `Exec` or `Join`
+  name in `datafusion/sqllogictest/test_files/**/*.slt`, replace indentation
+  dashes with spaces, omit blocks containing `<slt:`. Rejections fell from
+  47 to 0 of 1,334 blocks on 56.1.0 and 61 to 0 of 1,572 on `d3c357d`.
+  Raw lines matched preorder traversal. Counts include repeated examples;
+  no SQL execution, semantic validation or change in audited coverage.
+- Visual follow-ups pending approval: keep null handling visible even after a
+  [projected hash join](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files/null_aware_anti_join.slt#L447);
+  distinguish per-key ranking and ties in `PartitionedTopKExec` (window TopN
+  [off on stable](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/common/src/config.rs#L1668),
+  [on upstream](https://github.com/apache/datafusion/blob/d3c357d36c0d046d6e5f10c73ae9fb518bf86a46/datafusion/common/src/config.rs#L1651)).
+  Retain generic `AsyncFuncExec` and `PartialSortExec` rendering for now;
+  conversion succeeded but does not establish partition contracts.
 
 ## 2027-01-01 — 0.1.36 release check
 
