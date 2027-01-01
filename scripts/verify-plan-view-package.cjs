@@ -17,7 +17,7 @@ function run(command, args, cwd = root) {
   const [archive] = JSON.parse(run('npm', ['pack', '--ignore-scripts', '--json',
     '--cache', path.join(directory, 'npm-cache'), '--pack-destination', directory]));
   const files = archive.files.map(file => file.path);
-  for (const required of ['dist/index.js', 'dist/index.d.ts', 'docs/PLAN_VIEWS.md',
+  for (const required of ['dist/index.js', 'dist/index.d.ts', 'dist/parser.js', 'dist/parser.d.ts', 'docs/PLAN_VIEWS.md',
     'docs/PLAN_VISUALIZER_INTEGRATION.md', 'CHANGELOG.md', 'samples/README.md',
     'samples/single-node-metrics.sql', 'samples/distributed-metrics.sql']) assert(files.includes(required), 'Missing packaged file: ' + required);
   assert(!files.some(file => /^(tmp|tests|src)\//.test(file) || /(__tests__|\.test\.|\.spec\.)/.test(file)), 'Development inputs leaked into the package');
@@ -41,7 +41,13 @@ function run(command, args, cwd = root) {
   const guide = fs.readFileSync(path.join(installed, 'docs/PLAN_VISUALIZER_INTEGRATION.md'), 'utf8');
   const example = guide.match(/```ts\n([\s\S]*?)\n```/);
   assert(example, 'Missing integration example');
-  fs.writeFileSync(path.join(consumer, 'consumer.ts'), example[1] + `
+  const parserExample = `
+import { parsePhysicalPlanStrict, type PhysicalPlanNode, type ParseDiagnostic } from 'plan-viz/parser';
+const parsed = parsePhysicalPlanStrict('EmptyExec');
+const nodeOrError: PhysicalPlanNode | ParseDiagnostic = parsed.ok ? parsed.root : parsed.diagnostics[0];
+void nodeOrError;
+`;
+  fs.writeFileSync(path.join(consumer, 'consumer.ts'), example[1] + parserExample + `
 if (false) {
   void convertPlanView('EmptyExec', { metrics: { display: 'heatmap', metric: 'elapsed_compute', palette: 'spectrum' } });
   const spectrum = getPlanViewCapabilities().palettes.find(palette => palette.id === 'spectrum');
@@ -62,7 +68,7 @@ if (false) {
   fs.writeFileSync(path.join(consumer, 'node10-consumer.ts'), `import { convertPlanToExcalidraw } from 'plan-viz';
 import { decodePlanDumpToText, initPlanDumpDecoder, isPlanDump } from 'plan-viz/plan-dump';
 export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpDecoder, isPlanDump];
-`);
+` + parserExample);
   run(process.execPath, [require.resolve('typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'ES2022',
     '--module', 'CommonJS', '--moduleResolution', 'Node10', '--lib', 'ES2022,DOM',
     '--typeRoots', path.join(root, 'node_modules/@types'), '--types', 'node', 'node10-consumer.ts'], consumer);
@@ -72,6 +78,9 @@ export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpD
     const fs = require('node:fs');
     const path = require('node:path');
     const api = require('plan-viz');
+    const { parsePhysicalPlanStrict } = require('plan-viz/parser');
+    assert.equal(parsePhysicalPlanStrict('EmptyExec\\nEmptyExec').root, null);
+    assert.equal(api.parsePhysicalPlanStrict, undefined);
     (async () => {
       const input = 'ProjectionExec: expr=[x@0 as x], metrics=[elapsed_compute=0ns]\\n  EmptyExec, metrics=[elapsed_compute=2ms]';
       const ordinary = await api.convertPlanView(input);
@@ -133,6 +142,8 @@ export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpD
   run(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     import { inspectPlan, analyzePlan, convertPlanView, getPlanViewCapabilities } from 'plan-viz';
+    import { parsePhysicalPlanStrict } from 'plan-viz/parser';
+    assert.deepEqual(parsePhysicalPlanStrict('EmptyExec, metrics=[]').root.metrics, []);
     assert.equal((await inspectPlan('EmptyExec')).status, 'ready');
     assert.equal((await analyzePlan('EmptyExec')).metrics.status, 'off');
     assert((await convertPlanView('EmptyExec')).scene.elements.length > 0);
@@ -172,6 +183,22 @@ export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpD
   });
   const http = require('node:http');
   const vm = require('node:vm');
+  const parserBrowser = await require('esbuild').build({
+    stdin: { contents: 'import { parsePhysicalPlanStrict } from "plan-viz/parser"; globalThis.parse = parsePhysicalPlanStrict;',
+      resolveDir: consumer },
+    bundle: true, write: false, platform: 'browser', format: 'iife', metafile: true,
+  });
+  for (const file of Object.keys(parserBrowser.metafile.inputs)) {
+    assert(file === '<stdin>' || /plan-viz\/dist\/(parser|parsers\/(strict-operator|plan-text))\.js$/.test(file),
+      'Unexpected parser browser dependency: ' + file);
+  }
+  const worker = {};
+  vm.runInNewContext(parserBrowser.outputFiles[0].text, worker);
+  const sample = fs.readFileSync(path.join(installed, 'samples/single-node-metrics.sql'), 'utf8');
+  const parsed = structuredClone(worker.parse(sample));
+  assert.deepEqual(parsed.diagnostics, []);
+  assert.equal(parsed.root.metrics[0].name, 'elapsed_compute');
+  assert.equal(parsed.root.children[0].operator, 'ProjectionExec');
   const wasmBytes = fs.readFileSync(path.join(installed, 'dist/parsers/plan-dump/zstd.wasm'));
   const sampleDump = fs.readFileSync(path.join(root, 'tests/plan-dump/single-node/input.dump'), 'utf8').trim();
   const wasmServer = http.createServer((req, res) => {
@@ -209,7 +236,7 @@ export const api = [convertPlanToExcalidraw, decodePlanDumpToText, initPlanDumpD
     packagedDocs: true, packagedSamples: true, sampleDefaultParity: true, sampleMetricProfiles: true,
     guideTypecheck: true, node10Typecheck: true, runtimeApi: true, esmImport: true, cli: true, sampleCli: true, spectrum: true,
     whiteZeroPalettes: true, operatorFills: true, browserBundle: true, planDumpBrowserRuntime: true,
-    declarationsExcludeDictionary: true };
+    declarationsExcludeDictionary: true, strictParserBrowserRuntime: true };
   fs.writeFileSync(path.join(directory, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
 })().catch(error => { console.error('Package check failed; artifacts: ' + directory, error); process.exitCode = 1; });

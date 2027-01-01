@@ -6,6 +6,7 @@
   "types": "dist/index.d.ts",
   "typesVersions": {
     "*": {
+      "parser": ["dist/parser.d.ts"],
       "plan-dump": ["dist/plan-dump.d.ts"]
     }
   },
@@ -53,6 +54,7 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
+    "docs/API.md",
     "docs/PLAN_VIEWS.md",
     "docs/PLAN_VISUALIZER_INTEGRATION.md",
     "samples",
@@ -62,6 +64,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./parser": {
+      "types": "./dist/parser.d.ts",
+      "default": "./dist/parser.js"
     },
     "./plan-dump": {
       "types": "./dist/plan-dump.d.ts",

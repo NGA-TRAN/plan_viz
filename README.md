@@ -258,6 +258,13 @@ assumption about the producer, not automatic engine detection.
 
 ### Library
 
+For parsing without drawing, the experimental `plan-viz/parser` entry exports
+`parsePhysicalPlanStrict(text)`. It accepts one raw single-node physical plan,
+returns ordered children and source spans, and keeps inline metrics separate.
+On failure, `ok` is false, `root` is null and `diagnostics` explains why.
+See the [strict parser contract](docs/API.md#plan-vizparser-experimental-strict-parser).
+The existing conversion APIs are unchanged.
+
 ```javascript
 const { readFileSync, writeFileSync } = require('node:fs');
 const { convertPlanToExcalidraw } = require('plan-viz');
