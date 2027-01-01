@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Add experimental `parsePhysicalPlanStrict(text)` through `plan-viz/parser` for raw single-node plans. Preserve ordered child paths, source spans, wrappers and separate metrics, or return diagnostics without a partial tree. Existing parsing and rendering defaults are unchanged.
+
 ### Security
 - Update transitive development dependencies for linting, test file matching and Excalidraw verification. Keep the Node 20-compatible KaTeX CLI dependency and leave the library's runtime dependencies unchanged.
 

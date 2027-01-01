@@ -11,6 +11,61 @@ synchronous APIs below keep their default rendering and return shapes.
 The [plan_visualizer integration guide](PLAN_VISUALIZER_INTEGRATION.md) provides
 the application upgrade sequence, typed examples and acceptance checks.
 
+## `plan-viz/parser` (experimental strict parser)
+
+`parsePhysicalPlanStrict(text: string): StrictParseResult` accepts **one raw,
+indented physical tree**, with or without inline metrics. Pass Query Engine's
+unannotated `physicalPlan` for scan bindings. Parse `measuredPlan` independently
+to inspect observations. Do not combine the strings or infer a binding from an
+operator name. The synchronous entry works with CommonJS, ESM imports and browser
+bundlers. It needs no rendering, WebCrypto or WASM initialization.
+
+```ts
+import { parsePhysicalPlanStrict, type PhysicalPlanNode } from 'plan-viz/parser';
+
+function visit(node: PhysicalPlanNode, path: number[]): void {
+  console.log(path, node.operator, node.rawText);
+  node.children.forEach((child, i) => visit(child, [...path, i]));
+}
+
+const result = parsePhysicalPlanStrict(
+  'ProjectionExec: expr=[id@0 as order_id, amount@1 as amount]\n' +
+  '  FilterExec: amount@1 >= 30\n' +
+  '    DataSourceExec: partitions=2, partition_sizes=[2, 1]'
+);
+if (result.ok) visit(result.root, []); // scan path: [0, 0]
+else console.error(result.diagnostics);
+```
+
+- Both outcomes preserve `originalText`. Success has one root and no diagnostics.
+  Failure has `root: null` and reports the first error. `ParseDiagnostic` has a
+  stable `code`, readable `message`, `span` and optional `relatedSpan` (e.g. the
+  first occurrence of a duplicate). Branch on `ok` and `code`, not message text.
+- `SourceSpan.line` is 1-based. `start` and `end` are absolute, zero-based UTF-16
+  offsets: `originalText.slice(start, end)` reproduces the source. A node spans
+  its own full line including indentation and trailing padding, excluding LF or
+  CRLF. Field spans cover the complete field without surrounding commas or padding.
+- `children` are in printed order, including identical siblings. Only these edges
+  contribute to a path. `wrappers` are inline, outermost first. Operator names
+  are preserved, including unfamiliar ones. `level` starts at zero.
+- `properties` are ordered `{ name, rawValue, span }` entries. An initial positional
+  expression or qualifier has `name: null`. Top-level named options are comma
+  separated. Nested delimiters, quoted literals and unbracketed `output_ordering`
+  sort keys stay in their values. Repeated option names are rejected.
+- `metrics` is `null` if absent, `[]` for `metrics=[]`, otherwise ordered entries
+  with `name`, `labels`, `rawValue` and `span`. Repeated observations are kept;
+  units and zeroes are not converted. No metric becomes an operator property.
+
+Use two spaces per level, one operator per nonblank line, and no skipped levels.
+Tables, snapshots, dumps and distributed plans are outside this grammar. The
+parser checks structural syntax, not operator support, arity, types, expression
+semantics, binding or execution order. Values are opaque; consumers must validate
+them before use. Do not fall back to the permissive renderer on a strict error.
+
+Inputs over 1,048,576 UTF-16 units, lines over 65,536 units, more than 10,000
+operators, levels above 256 or more than 64 inline wrappers on one line return
+`LIMIT_EXCEEDED`. These are parser bounds, not execution budgets.
+
 ## `plan-viz/plan-dump` (opt-in plan-dump support)
 
 To keep the default `plan-viz` bundle small, support for `datafusion-distributed`

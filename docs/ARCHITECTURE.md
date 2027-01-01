@@ -40,6 +40,12 @@ an injectable parser or an alternate-output-format interface.
 
 ## Parsing
 
+The opt-in [`plan-viz/parser` entry](API.md#plan-vizparser-experimental-strict-parser)
+builds one bounded tree directly from original lines. `src/parsers/strict-operator.ts`
+uses the shared `plan-text` scanner but validates field boundaries before any
+normalization or dictionary conversion. It has no dependency on conversion,
+inspection or rendering. Only indented nodes contribute to child paths.
+
 `PlanDocumentParser` removes snapshot front matter, splits `##`/`###` sections,
 requires an explicit selection when more than one section exists, and extracts
 physical EXPLAIN table rows. Supported row labels are `physical_plan`,
