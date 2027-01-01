@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.36] - 2027-01-01
+
 ### Added
 - Add experimental `parsePhysicalPlanStrict(text)` through `plan-viz/parser` for raw single-node plans. Preserve ordered child paths, source spans, wrappers and separate metrics, or return diagnostics without a partial tree. Existing parsing and rendering defaults are unchanged.
 

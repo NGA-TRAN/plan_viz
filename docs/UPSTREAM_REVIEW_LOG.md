@@ -9,14 +9,61 @@ behavior. Add the newest review first.
 | Item                     | Status                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Maintenance workflow     | Merged through [PR #77](https://github.com/NGA-TRAN/plan_viz/pull/77), 2026-11-08                           |
-| Latest review            | 2026-12-21 0.1.35 release check below, incremental on the 0.1.34 check and the [2026-12-01 release compatibility check](upstream-reviews/2026-12-01.md) |
+| Latest review            | 2027-01-01 0.1.36 release check below, incremental on the 0.1.35 check |
 | Follow-up implementation | [F4/F5 validated, including the approved TopK correction](upstream-reviews/2026-11-08-follow-up.md); merged through [PR #79](https://github.com/NGA-TRAN/plan_viz/pull/79) as `5f595c4`. [R8 default drawing, R10 targeted `dfd plan` error and R9 operators implemented](upstream-reviews/2026-12-01.md#follow-up-status), R9 in PRs #98–#100 with three related corrections in PRs #95–#97; R8 and R9 with approved previews |
-| Next work                | Check padded range scans, scan label grouping and minimal dump counts below. R8 optional structural wording needs approved previews; newer semantic/profile upgrades remain R1–R7 follow-ups. |
-| Next comparison baseline | DataFusion stable 56.0.0 (55.3.0 on the 55 branch), main `749a1c4bd0ca5332fae1730e9e34ab38a58d77c8`; Distributed release v6.0.0, main `a2d8f8c3aa98c25f02d31e06539a0e1bbc4a8c47` |
+| Next work                | Check physical root identity before a DataFusion 57 upgrade, and metric categories and ordered UNION placeholders before a Distributed upgrade. Retain the earlier range, grouping, minimal dump and R1–R8 follow-ups. |
+| Next comparison baseline | DataFusion stable 56.1.0 (55.3.0 on the 55 branch), main `1ea581719c098678122986c09bdbf830f65d022c`; Distributed release v6.0.0, main `b0274a0fc186af031772f7d7fcad92366e8885ba` |
 | Audited support          | Operator catalog extended with Wave E, whose specs record DataFusion 56.0.0 `7e7ae72` (55.3.0 for `DmlResultExec`); Distributed `b32ee66e5f12227a5fe8e8444a022991da0758ea` pin retained |
 | Vendored plan-dump format | `metrics.proto`, `plan_dump.zdict` (dictID 32769), and metric decompression/value formatting from `plan_dump_display.rs` synced from Distributed `2525d9ab35939f2d7e4bb330cb913f8c0ddc9133` (2026-11-21); layout intentionally follows `display_plan_ascii` (per-task maps in non-head stages, no derived `stage_*` metrics). Source provenance only, separate from audited support. Interpreting `2525d9a` dumps with the `distributed-b32ee66` export profile assumes decoded text format and metric semantics did not change between those revisions; verifying that delta is tracked as follow-up work. At Distributed main `f95c64b` (2026-12-01), `metrics.proto` and `plan_dump.zdict` are unchanged; only display expectations changed, adding a `num_workers` gauge. |
 | Suggested cadence        | Monthly during active development, plus release/upgrade triggers; frequency still open                      |
 | Scheduled automation     | None                                                                                                        |
+
+## 2027-01-01 — 0.1.36 release check
+
+**Scope:** [strict single-node parsing](https://github.com/NGA-TRAN/plan_viz/pull/124).
+No blocker found for the tested raw plan inputs. No change to the legacy
+parser, drawings, audited revisions, metric profiles or dump decoder.
+
+**Released:** DataFusion [56.1.0](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/dev/changelog/56.1.0.md)
+was tagged December 28 and [listed for download December 29](https://github.com/apache/datafusion/commit/f8d4d59b150fff8086aad5555df2b44029145000).
+The [56.0.0 to 56.1.0 diff](https://github.com/apache/datafusion/compare/56.0.0...56.1.0)
+includes changed TopK/limit placement and exact reverse scans. Probed the
+eight added `physical_plan DataSourceExec` lines in
+[`sort_pushdown_exact_reverse.slt`](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files/sort_pushdown_exact_reverse.slt)
+and four added null-test filter/scan lines in
+[`explain.slt`](https://github.com/apache/datafusion/blob/f473f56dcbd4247c8c1ce38c42f674e1d58a5496/datafusion/sqllogictest/test_files/explain.slt).
+After removing test harness prefixes, all 12 parsed individually; reverse flags,
+ordering and statistics remained separate raw fields. These are syntax probes,
+not native execution or a new support claim. Distributed
+[v6.0.0](https://github.com/datafusion-contrib/datafusion-distributed/releases/tag/v6.0.0)
+(December 14) remains current.
+
+**Unreleased changes since December 21:**
+
+- [DataFusion main, 151 commits](https://github.com/apache/datafusion/compare/749a1c4bd0ca5332fae1730e9e34ab38a58d77c8...1ea581719c098678122986c09bdbf830f65d022c):
+  the [57 upgrade guide](https://github.com/apache/datafusion/blob/1ea581719c098678122986c09bdbf830f65d022c/docs/source/library-user-guide/upgrading/index.md)
+  keeps `OutputRequirementExec` visible to optimizer rules until the final
+  planner check. Before upgrading Query Engine, compare observer scan paths to
+  the printed final root for ordered queries, including a self-join. Do not
+  strip a physical node in the parser. Keep historical `CoalesceBatchesExec`
+  and `CrossJoinExec` inputs; [new cross joins](https://github.com/apache/datafusion/commit/7fa93afc)
+  can print `NestedLoopJoinExec: join_type=Inner`.
+- [R3](upstream-reviews/2026-11-09.md): check [shared aggregate output buffers](https://github.com/apache/datafusion/commit/ec723945)
+  are counted once across slices and [coalescer spill metrics](https://github.com/apache/datafusion/commit/23569c36)
+  distinguish absent from zero before changing measurement profiles.
+- [Distributed main, 15 commits](https://github.com/datafusion-contrib/datafusion-distributed/compare/a2d8f8c3aa98c25f02d31e06539a0e1bbc4a8c47...b0274a0fc186af031772f7d7fcad92366e8885ba):
+  [fragmentation](https://github.com/datafusion-contrib/datafusion-distributed/commit/2af9a201)
+  changes boundary placement. Before updating the [audit](operators/distributed-datafusion.md),
+  check collect-join stage counts and ensure zero-row memory placeholders for
+  skipped ordered UNION children do not create active routes. The
+  [7.0 upgrade notes](https://github.com/datafusion-contrib/datafusion-distributed/blob/b0274a0fc186af031772f7d7fcad92366e8885ba/docs/upgrade/7.0.0.md)
+  and [metric schema change](https://github.com/datafusion-contrib/datafusion-distributed/commit/e283350e)
+  introduce categorized byte counters (`Metric.category`, optional field 3).
+  Compare old and new dumps for byte units, labels and task attribution before
+  updating the decoder. No newer dumps were decoded in this review.
+
+Resume from the comparison baselines above at the next release or upstream
+format upgrade. The December follow-ups remain open.
 
 ## 2026-12-21 — 0.1.35 release check
 
